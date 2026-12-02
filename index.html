@@ -467,7 +467,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
   // Version de l'application : à changer à chaque modification publiée.
-  const APP_VERSION = '2026-12-02 21:38';
+  const APP_VERSION = '2026-12-02 21:47';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction', fiche: 'Partie de fiche' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
@@ -1160,7 +1160,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const on = (e, n) => { const k = kid(e, n); return !!k && !/^(0|false|off|none)$/i.test(att(k, 'val')); };
     const up = (e, n) => { for (let x = e.parentElement; x; x = x.parentElement) if (x.localName === n) return x; return null; };
     const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-    const xml = async (zip, path) => { const f = zip.file(path); return f ? new DOMParser().parseFromString(await f.async('string'), 'application/xml') : null; };
+    // Safari refuse un XML précédé d'un caractère invisible (BOM) ou d'espaces : on les retire avant la lecture.
+    const xml = async (zip, path) => { const f = zip.file(path); return f ? new DOMParser().parseFromString((await f.async('string')).replace(/^[\uFEFF\s]+/, ''), 'application/xml') : null; };
     const neutral = (c) => { // noir, blanc, gris (même légèrement teinté)
       if (!/^[0-9A-F]{6}$/.test(c)) return true;
       const v = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16));
