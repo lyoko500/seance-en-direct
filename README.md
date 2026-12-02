@@ -1,0 +1,55 @@
+# Séance en direct
+
+Minuteur de séance pour la classe : déroulé par phases, questions d'activité projetées, correction (réponses écrites, corrigé importé ou lien OneDrive) et bilan prévu / réel.
+
+L'application tient dans un seul fichier, `index.html`. Ce dépôt est **public** et ne contient **aucune donnée** : vos séances et vos corrigés vont dans un second dépôt, **privé**.
+
+## Mise en place (une seule fois)
+
+### 1. Publier l'application
+
+1. Sur GitHub, créez un dépôt **public** nommé `seance-en-direct`.
+2. Cliquez sur **Add file › Upload files**, déposez `index.html` et ce `README.md`, puis **Commit changes**.
+3. Allez dans **Settings › Pages**. Dans *Branch*, choisissez `main` et `/ (root)`, puis **Save**.
+4. Une minute plus tard, l'application est en ligne à l'adresse `https://lyoko500.github.io/seance-en-direct/`.
+
+### 2. Créer le dépôt privé des données
+
+1. Créez un second dépôt nommé `seance-donnees`, en le réglant sur **Private**.
+2. Cochez **Add a README file** pour qu'il ne soit pas vide.
+
+### 3. Créer le jeton d'accès
+
+1. Ouvrez https://github.com/settings/personal-access-tokens/new (jeton *fine-grained*).
+2. **Token name** : `seance-en-direct`.
+3. **Expiration** : par exemple 1 an. Notez la date : il faudra en créer un nouveau à l'échéance.
+4. **Repository access** : *Only select repositories*, puis choisissez **`seance-donnees` uniquement**.
+5. **Permissions › Repository permissions › Contents** : réglez sur **Read and write**. Ne touchez à rien d'autre.
+6. Cliquez sur **Generate token** et copiez le jeton (il commence par `github_pat_`). GitHub ne vous le remontrera plus.
+
+### 4. Connecter chaque poste
+
+Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Préparer**, remplissez le bloc **Synchronisation GitHub** (identifiant, `seance-donnees`, jeton), puis cliquez sur **Connecter**.
+
+- Le premier poste connecté envoie ses séances dans le dépôt.
+- Les postes suivants les récupèrent.
+- Le voyant en haut de la page indique « Enregistré dans GitHub ».
+
+## Au quotidien
+
+- Les modifications sont envoyées à GitHub environ 4 secondes après la dernière frappe, et aussi quand vous changez d'onglet.
+- Vos séances sont rangées dans `seances.json` du dépôt privé. Chaque enregistrement crée une version, ce qui vous permet de revenir en arrière depuis l'historique du fichier sur GitHub.
+- Un corrigé importé est copié dans le dossier `corriges/` du dépôt privé. Si vous modifiez l'original dans OneDrive, importez-le de nouveau.
+- Pour la correction par **lien OneDrive**, rien n'est copié : le bouton ouvre le lien dans un nouvel onglet.
+- Si deux postes modifient en même temps, c'est le dernier enregistrement qui gagne. Ouvrez **Recharger depuis GitHub** en arrivant sur un poste pour partir de la dernière version.
+
+## Sécurité
+
+- Le jeton reste dans le navigateur du poste où vous l'avez saisi. Il ne donne accès qu'au dépôt `seance-donnees`.
+- En cas de doute (poste perdu, jeton exposé), révoquez-le sur https://github.com/settings/personal-access-tokens, puis créez-en un nouveau.
+- Sur un poste qui ne vous appartient pas, cliquez sur **Déconnecter ce navigateur** à la fin de la séance.
+- Ne mettez jamais de corrigés dans le dépôt public `seance-en-direct` : tout ce qu'il contient est visible par tous.
+
+## Si le réseau du collège bloque GitHub
+
+Le voyant affiche alors « GitHub injoignable ». L'application continue de fonctionner avec les données déjà présentes dans ce navigateur. Demandez au référent numérique d'autoriser `github.io` et `api.github.com`.

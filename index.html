@@ -1,0 +1,1191 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Séance en direct</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;700;800&family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap">
+<style>
+/* Layout : trois vues (Préparer / En classe / Bilan). La vue « En classe » est une scène projetable,
+   lisible du fond de la salle ; elle affiche les questions d'une activité puis leur correction. */
+:root {
+  --bg: #EEF2F0;
+  --surface: #FFFFFF;
+  --sunk: #E3E9E6;
+  --fg: #15201C;
+  --muted: #56665F;
+  --line: #CFD9D4;
+  --accent: #1D6B57;
+  --accent-fg: #FFFFFF;
+  --warn: #B87800;
+  --over: #C2352B;
+  --good: #1D7A4C;
+  --paper: #FFFFFF;
+  --p1: #2E64C8; --p2: #1D8A6B; --p3: #C4501A; --p4: #7446D6; --p5: #9C7A00; --p6: #C2306F;
+  --f-text: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-num: "Atkinson Hyperlegible Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E1412; --surface: #161E1B; --sunk: #1E2824; --fg: #E6EEEA; --muted: #93A49C; --line: #2B3833;
+    --accent: #5CC7A6; --accent-fg: #0B1512; --warn: #F2B53A; --over: #FF6F61; --good: #5BD195; --paper: #F4F6F5;
+    --p1: #7EA6F2; --p2: #5CC7A6; --p3: #F2925F; --p4: #B197FA; --p5: #E2C150; --p6: #F07AAE;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E1412; --surface: #161E1B; --sunk: #1E2824; --fg: #E6EEEA; --muted: #93A49C; --line: #2B3833;
+  --accent: #5CC7A6; --accent-fg: #0B1512; --warn: #F2B53A; --over: #FF6F61; --good: #5BD195; --paper: #F4F6F5;
+  --p1: #7EA6F2; --p2: #5CC7A6; --p3: #F2925F; --p4: #B197FA; --p5: #E2C150; --p6: #F07AAE;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--f-text); font-size: 16px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 20px 48px; display: flex; flex-direction: column; gap: 20px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; line-height: 1.2; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+p { margin: 0; }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+/* En-tête */
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; }
+.brand { flex-wrap: wrap; }
+.brand .clock { font-family: var(--f-num); color: var(--muted); font-size: 0.95rem; }
+.sync { font-size: 0.8rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.sync::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.sync[data-state="ok"]::before { background: var(--good); }
+.sync[data-state="saving"]::before, .sync[data-state="loading"]::before { background: var(--warn); }
+.sync[data-state="error"]::before, .sync[data-state="slow"]::before { background: var(--over); }
+.linkfield { display: flex; flex-direction: column; gap: 6px; }
+.open-link { align-self: flex-start; font-size: clamp(1rem, 1.8vw, 1.4rem); min-height: 52px; padding: 10px 20px; text-decoration: none; }
+nav { display: flex; gap: 4px; background: var(--sunk); padding: 4px; border-radius: 999px; }
+nav button { border: 0; background: transparent; color: var(--muted); font: 600 0.95rem var(--f-text); padding: 8px 16px; border-radius: 999px; cursor: pointer; }
+nav button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+nav button .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--over); margin-left: 6px; vertical-align: middle; }
+
+/* Boutons et champs */
+button { font-family: var(--f-text); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  font: 600 0.95rem var(--f-text); padding: 9px 14px; border-radius: 8px; cursor: pointer; min-height: 40px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn.ghost { background: transparent; }
+.btn.small { min-height: 32px; padding: 4px 10px; font-size: 0.85rem; }
+.btn.icon { padding: 0; width: 36px; min-height: 36px; font-size: 1rem; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input[type="text"], input[type="number"], select, textarea {
+  font: 400 1rem var(--f-text); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; min-width: 0;
+}
+select { font-size: 0.92rem; padding: 8px 6px; }
+textarea { font-size: 0.95rem; line-height: 1.4; resize: vertical; }
+textarea.ans { background: color-mix(in oklab, var(--good) 7%, var(--surface)); }
+input[type="number"] { font-family: var(--f-num); text-align: right; }
+label.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--muted); font-size: 0.95rem; }
+label.check input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* ——— Préparer ——— */
+.prep { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.seance-head { display: grid; grid-template-columns: minmax(0, 1fr) 9rem; gap: 12px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field span { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.phases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.phase { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 8px; background: var(--sunk); }
+.phase-main { display: grid; grid-template-columns: 2rem 1.5rem minmax(0, 1fr) 8.5rem 5.5rem auto; gap: 8px; align-items: center; }
+.phase .idx { font-family: var(--f-num); color: var(--muted); text-align: center; font-size: 0.9rem; }
+.swatch { width: 1.5rem; height: 1.5rem; border-radius: 6px; border: 0; cursor: pointer; }
+.dur { position: relative; }
+.dur input { padding-right: 2.6rem; }
+.dur em { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--muted); font-size: 0.85rem; pointer-events: none; }
+.row-actions { display: flex; gap: 2px; }
+.row-actions .btn { width: 30px; min-height: 32px; padding: 0; background: transparent; border-color: transparent; color: var(--muted); }
+.row-actions .btn:hover { color: var(--fg); border-color: var(--line); background: var(--surface); }
+.phase-detail { margin-left: calc(2rem + 8px); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.phase-detail > summary { cursor: pointer; padding: 8px 12px; font-size: 0.9rem; color: var(--muted); font-weight: 600; }
+.phase-detail > summary b { color: var(--fg); }
+.detail-body { padding: 4px 12px 14px; display: flex; flex-direction: column; gap: 14px; }
+.sub { font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+.qedit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; counter-reset: q; }
+.qedit li { display: grid; grid-template-columns: 1.8rem minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.qedit li::before { counter-increment: q; content: "Q" counter(q); font-family: var(--f-num); font-weight: 700; color: var(--muted); font-size: 0.85rem; padding-top: 9px; }
+.qedit .qa { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.radio-row { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.file-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 0.9rem; }
+.file-row .fname { font-weight: 600; overflow-wrap: anywhere; }
+.hint { font-size: 0.88rem; color: var(--muted); }
+.vis-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.budget { display: flex; flex-direction: column; gap: 8px; }
+.budget-bar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--sunk); }
+.budget-bar i { display: block; height: 100%; }
+.budget-text { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; font-size: 0.95rem; }
+.budget-text b.over { color: var(--over); }
+.budget-text b.ok { color: var(--good); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.list li:first-child { border-top: 0; }
+.list .name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.list .meta { font-size: 0.85rem; color: var(--muted); }
+.linklike { background: none; border: 0; padding: 0; text-align: left; color: var(--fg); cursor: pointer; font: inherit; min-width: 0; }
+.linklike:hover .name { color: var(--accent); }
+.quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.quick .btn { font-family: var(--f-num); }
+
+/* ——— En classe ——— */
+.stage {
+  --tint: var(--accent);
+  position: relative; border-radius: 16px; border: 1px solid var(--line);
+  background: color-mix(in oklab, var(--tint) 7%, var(--surface));
+  padding: clamp(16px, 3vw, 36px); display: flex; flex-direction: column; gap: clamp(12px, 2.2vw, 28px);
+  transition: background-color 0.4s;
+}
+.stage.warn { --tint: var(--warn); background: color-mix(in oklab, var(--warn) 16%, var(--surface)); }
+.stage.over { --tint: var(--over); background: color-mix(in oklab, var(--over) 18%, var(--surface)); }
+.stage:fullscreen { border-radius: 0; border: 0; justify-content: space-between; padding: 3vh 3vw; overflow: hidden; }
+.timeline { display: flex; gap: 4px; height: 18px; flex: none; }
+.seg { position: relative; border-radius: 4px; overflow: hidden; background: color-mix(in oklab, var(--c) 22%, transparent); min-width: 6px; }
+.seg i { position: absolute; inset: 0 auto 0 0; background: var(--c); }
+.seg.cur { outline: 2px solid var(--fg); outline-offset: 2px; }
+.stage-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 20px; flex-wrap: wrap; font-size: clamp(0.95rem, 1.6vw, 1.3rem); color: var(--muted); }
+.stage-top b { color: var(--fg); }
+.now { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.phase-name { font-size: clamp(1.6rem, 4.6vw, 4rem); font-weight: 800; letter-spacing: -0.01em; line-height: 1.1; display: flex; align-items: center; gap: 0.35em; overflow-wrap: anywhere; justify-content: center; }
+.phase-name i { width: 0.55em; height: 0.55em; border-radius: 0.14em; background: var(--c); flex: none; }
+.digits { font-family: var(--f-num); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.04em;
+  font-size: clamp(4.5rem, 21vw, 16rem); color: var(--fg); }
+.stage:fullscreen .digits { font-size: min(30vw, 46vh); }
+.stage.over .digits { color: var(--over); }
+.stage.warn .digits { color: var(--warn); }
+.status { font-size: clamp(0.95rem, 1.8vw, 1.4rem); color: var(--muted); font-weight: 600; min-height: 1.5em; }
+.stage.over .status { color: var(--over); }
+.next { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: clamp(1rem, 2vw, 1.6rem); color: var(--muted); text-align: center; }
+.next b { color: var(--fg); }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; flex: none; }
+.controls .btn { min-height: 48px; font-size: 1rem; }
+.controls .btn.big { min-width: 10rem; font-size: 1.1rem; }
+.stage:fullscreen .controls { opacity: 0.25; transition: opacity 0.2s; }
+.stage:fullscreen .controls:hover, .stage:fullscreen .controls:focus-within { opacity: 1; }
+.options { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; }
+.options .kbd { font-size: 0.85rem; color: var(--muted); }
+kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface); }
+
+/* Scène avec contenu : le chrono se fait plus discret, les questions prennent la place */
+.stage.has-content .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name digits" "status digits"; align-items: center; text-align: left; gap: 0 24px; }
+.stage.has-content .phase-name { grid-area: name; justify-content: flex-start; font-size: clamp(1.4rem, 3.2vw, 2.8rem); }
+.stage.has-content .digits { grid-area: digits; font-size: clamp(3rem, 10vw, 8rem); }
+.stage.has-content .status { grid-area: status; }
+.stage.has-content .next { display: none; }
+.stage:fullscreen.has-content .digits { font-size: min(12vw, 17vh); }
+.content { display: flex; flex-direction: column; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(14px, 2.2vw, 28px); max-height: 64vh; overflow: auto; }
+.stage:fullscreen .content { max-height: none; flex: 1 1 auto; min-height: 0; }
+.content-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.content-bar .actions .btn { min-height: 36px; }
+.qs { margin: 0; padding-left: 1.7em; display: flex; flex-direction: column; gap: clamp(14px, 2vw, 26px); font-size: clamp(1.1rem, 2.1vw, 1.9rem); line-height: 1.35; }
+.qs li::marker { font-family: var(--f-num); font-weight: 700; color: var(--muted); }
+.qs .qtext { white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer { margin-top: 8px; padding: 10px 14px; border-radius: 8px; background: color-mix(in oklab, var(--good) 13%, var(--surface)); white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+.answer b { display: block; font-size: 0.55em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--good); }
+.answer.empty-ans { color: var(--muted); font-style: italic; }
+.reveal { margin-top: 8px; font: 600 0.62em var(--f-text); color: var(--muted); background: transparent; border: 1.5px dashed var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.reveal:hover { color: var(--fg); border-color: var(--muted); }
+.file-view { display: flex; flex-direction: column; gap: 12px; }
+.file-view img, .file-view canvas { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--paper); }
+.notice { color: var(--muted); font-size: clamp(1rem, 1.8vw, 1.4rem); }
+
+/* ——— Bilan ——— */
+.bilan { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.bilan-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; flex-wrap: wrap; }
+.chip { display: inline-block; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; background: var(--sunk); color: var(--muted); margin-left: 6px; vertical-align: middle; }
+.chip.live { background: color-mix(in oklab, var(--over) 18%, transparent); color: var(--over); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+td.n, th.n { text-align: right; font-family: var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 8px; }
+tfoot td { font-weight: 700; border-bottom: 0; }
+.plus { color: var(--over); }
+.minus { color: var(--good); }
+.compare { display: flex; flex-direction: column; gap: 6px; }
+.cmp-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 10px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+.cmp-bar { display: flex; height: 12px; gap: 2px; }
+.cmp-bar i { display: block; height: 100%; background: var(--c); border-radius: 2px; }
+.insight { padding: 12px 14px; border-radius: 8px; background: var(--sunk); font-size: 0.95rem; }
+.empty { text-align: center; padding: 32px 16px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 600; z-index: 20; }
+
+@media (max-width: 860px) {
+  .prep, .bilan { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  nav { width: 100%; }
+  nav button { flex: 1; padding: 8px 6px; }
+  .seance-head { grid-template-columns: minmax(0, 1fr) 7rem; }
+  .phase-main { grid-template-columns: 1.5rem minmax(0, 1fr) 5.5rem; grid-template-areas: "sw name name" ". kind kind" ". dur act"; }
+  .phase .idx { display: none; }
+  .phase .swatch { grid-area: sw; }
+  .phase .pname { grid-area: name; }
+  .phase .kind { grid-area: kind; }
+  .phase .dur { grid-area: dur; }
+  .phase .row-actions { grid-area: act; justify-content: flex-end; }
+  .phase-detail { margin-left: 0; }
+  .controls .btn.big { min-width: 0; flex: 1 1 100%; }
+  .options .kbd { display: none; }
+  .stage.has-content .now { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "digits" "status"; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="brand"><h1>Séance en direct</h1><span class="clock" id="clock">--:--</span><span class="sync" id="sync" data-state="local">Enregistré dans ce navigateur</span></div>
+    <nav role="tablist" aria-label="Vues">
+      <button role="tab" id="tab-preparer" data-view="preparer">Préparer</button>
+      <button role="tab" id="tab-classe" data-view="classe">En classe</button>
+      <button role="tab" id="tab-bilan" data-view="bilan">Bilan</button>
+    </nav>
+  </header>
+
+  <!-- PRÉPARER -->
+  <section id="view-preparer" class="view" aria-labelledby="tab-preparer">
+    <div class="prep">
+      <div class="panel">
+        <div class="seance-head">
+          <label class="field"><span>Nom de la séance</span><input type="text" id="seance-name" autocomplete="off"></label>
+          <label class="field"><span>Créneau (min)</span><input type="number" id="slot" min="5" max="240" step="5"></label>
+        </div>
+        <div class="budget" id="budget"></div>
+        <ol class="phases" id="phases"></ol>
+        <div class="actions">
+          <button class="btn" id="add-phase">+ Ajouter une phase</button>
+          <span style="flex:1"></span>
+          <button class="btn" id="save-seance">Enregistrer</button>
+          <button class="btn primary" id="launch">Lancer en classe →</button>
+        </div>
+        <p class="hint">Une phase <b>Activité</b> affiche ses questions aux élèves. Une phase <b>Correction</b> liée à cette activité affiche ensuite vos réponses écrites, ou le fichier de correction que vous avez joint.</p>
+        <p class="hint" id="launch-note" hidden>Lancer remplace la séance en cours dans la vue « En classe ».</p>
+      </div>
+      <div class="side">
+        <div class="panel" id="gh-panel" hidden></div>
+        <div class="panel">
+          <h3>Minuteur rapide</h3>
+          <div class="quick" id="quick"></div>
+        </div>
+        <div class="panel">
+          <h3>Mes séances</h3>
+          <ul class="list" id="saved"></ul>
+        </div>
+        <div class="panel">
+          <h3>Modèles</h3>
+          <ul class="list" id="templates"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EN CLASSE -->
+  <section id="view-classe" class="view" aria-labelledby="tab-classe" hidden>
+    <div class="stage" id="stage">
+      <div class="timeline" id="timeline" aria-hidden="true"></div>
+      <div class="stage-top">
+        <span id="st-seance"></span>
+        <span id="st-end"></span>
+      </div>
+      <div class="now">
+        <div class="phase-name" id="st-phase"></div>
+        <div class="digits" id="digits" role="timer" aria-live="off">00:00</div>
+        <div class="status" id="st-status"></div>
+      </div>
+      <div class="content" id="content" hidden></div>
+      <div class="next" id="st-next"></div>
+      <div class="controls">
+        <button class="btn icon" id="c-prev" title="Phase précédente (←)" aria-label="Phase précédente">⏮</button>
+        <button class="btn" id="c-minus" title="Retirer une minute (−)">− 1 min</button>
+        <button class="btn primary big" id="c-toggle">Démarrer</button>
+        <button class="btn" id="c-plus" title="Ajouter une minute (+)">+ 1 min</button>
+        <button class="btn icon" id="c-next" title="Phase suivante (→)" aria-label="Phase suivante">⏭</button>
+        <button class="btn" id="c-full" title="Plein écran (F)">Plein écran</button>
+        <button class="btn ghost" id="c-end">Terminer</button>
+      </div>
+    </div>
+    <div class="options">
+      <div class="actions">
+        <label class="check"><input type="checkbox" id="opt-sound"> Signal sonore (1 min avant, puis fin)</label>
+        <label class="check"><input type="checkbox" id="opt-auto"> Enchaîner les phases automatiquement</label>
+      </div>
+      <span class="kbd"><kbd>Espace</kbd> démarrer/pause · <kbd>←</kbd> <kbd>→</kbd> phases · <kbd>+</kbd> <kbd>−</kbd> minute · <kbd>R</kbd> réponse suivante · <kbd>F</kbd> plein écran</span>
+    </div>
+  </section>
+
+  <!-- BILAN -->
+  <section id="view-bilan" class="view" aria-labelledby="tab-bilan" hidden>
+    <div class="bilan">
+      <div class="panel" id="bilan-main"></div>
+      <div class="side">
+        <div class="panel">
+          <div class="bilan-head"><h3>Historique</h3><button class="btn ghost small" id="clear-history">Effacer</button></div>
+          <ul class="list" id="history"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const h = (tag, attrs, ...kids) => {
+    const el = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      if (attrs[k] == null || attrs[k] === false) continue;
+      if (k === 'style') el.style.cssText = attrs[k];
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), attrs[k]);
+      else if (k === 'text') el.textContent = attrs[k];
+      else el.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
+    return el;
+  };
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('chrono:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
+  };
+  const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
+  const KINDS = { simple: 'Phase simple', activite: 'Activité', correction: 'Correction' };
+  const uid = () => Math.random().toString(36).slice(2, 9);
+
+  // ——— Fichiers de correction : rangés dans IndexedDB (dans ce navigateur) ———
+  const files = (() => {
+    const mem = new Map(); let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      try { const r = indexedDB.open('chrono-fichiers', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); }
+    }));
+    return {
+      async put(id, blob) {
+        mem.set(id, blob);
+        try { const db = await open(); await new Promise((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(blob, id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); return true; } catch (e) { return false; }
+      },
+      async get(id) {
+        if (mem.has(id)) return mem.get(id);
+        try { const db = await open(); return await new Promise((res, rej) => { const r = db.transaction('files').objectStore('files').get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }); } catch (e) { return null; }
+      }
+    };
+  })();
+
+  // ——— Modèles ———
+  const Q_VAE = [
+    ['Quelle est la source d’énergie qui alimente l’assistance du vélo électrique ?', 'La batterie : elle stocke l’énergie sous forme chimique et la restitue sous forme électrique.'],
+    ['Quel composant convertit l’énergie électrique en énergie mécanique ?', 'Le moteur électrique, placé dans le moyeu de la roue ou au niveau du pédalier.'],
+    ['Citez un capteur présent sur le vélo et indiquez son rôle.', 'Le capteur de pédalage : il détecte que le cycliste pédale et déclenche l’assistance.'],
+    ['Complétez la chaîne : batterie → … → moteur → transmission → roue.', 'Batterie → contrôleur (carte électronique) → moteur → transmission → roue.']
+  ];
+  const TEMPLATES = [
+    { name: 'Séance techno 55 min', slot: 55, phases: [
+      ['Accueil et appel', 5], ['Lancement de la situation', 10],
+      ['Activité : chaîne d’énergie du VAE', 25, { kind: 'activite', key: 'a1', questions: Q_VAE }],
+      ['Correction', 10, { kind: 'correction', link: 'a1' }], ['Bilan et rangement', 5]] },
+    { name: 'Évaluation 55 min', slot: 55, phases: [['Installation et consignes', 5], ['Évaluation', 40], ['Relecture', 5], ['Ramassage', 5]] },
+    { name: 'Projet en équipe 1 h 50', slot: 110, phases: [['Accueil et appel', 5], ['Point d’étape des équipes', 10], ['Travail en équipe', 35], ['Pause', 10], ['Travail en équipe', 30], ['Présentation orale', 15], ['Bilan et rangement', 5]] },
+    { name: 'Activité courte 30 min', slot: 30, phases: [['Consignes', 5], ['Activité', 20, { kind: 'activite', key: 'a1', questions: [] }], ['Correction', 5, { kind: 'correction', link: 'a1' }]] }
+  ];
+  const normPhase = (p) => Object.assign({ kind: 'simple', questions: [], corr: 'texte', file: null, link: '', linkTo: null }, p);
+  const isHttps = (u) => /^https:\/\/\S+$/i.test((u || '').trim());
+  function fromTemplate(t) {
+    const keys = {};
+    const phases = t.phases.map(([name, min, o], i) => {
+      const p = normPhase({ id: uid(), name, min, color: COLORS[i % COLORS.length] });
+      if (o) { p.kind = o.kind; if (o.key) keys[o.key] = p.id; if (o.questions) p.questions = o.questions.map(([q, a]) => ({ id: uid(), q, a })); }
+      return [p, o];
+    });
+    phases.forEach(([p, o]) => { if (o && o.link) { p.linkTo = keys[o.link]; const a = phases.find(([x]) => x.id === p.linkTo); if (a) p.color = a[0].color; } });
+    return { name: t.name, slot: t.slot, phases: phases.map(([p]) => p) };
+  }
+
+  const EXAMPLE_HISTORY = {
+    example: true, name: 'Séance techno 55 min', date: Date.now() - 86400000 * 2,
+    phases: [
+      { name: 'Accueil et appel', color: 'p1', planned: 300, real: 412 },
+      { name: 'Lancement de la situation', color: 'p2', planned: 600, real: 545 },
+      { name: 'Activité : chaîne d’énergie du VAE', color: 'p3', planned: 1500, real: 1790 },
+      { name: 'Correction', color: 'p3', planned: 600, real: 470 },
+      { name: 'Bilan et rangement', color: 'p5', planned: 300, real: 240 }
+    ]
+  };
+
+  // ——— État ———
+  let seance = store.get('seance', null) || fromTemplate(TEMPLATES[0]);
+  seance.phases = seance.phases.map(normPhase);
+  let saved = store.get('saved', []);
+  let history = store.get('history', null) || [EXAMPLE_HISTORY];
+  let settings = Object.assign({ sound: true, auto: false }, store.get('settings', {}));
+  let run = store.get('run', null);
+  if (run && !run.id) run.id = uid();
+  let bilanSel = 0;
+  const openDetails = new Set();
+
+  // ——— Enregistrement : copie locale immédiate + compte Claude (privé, suit l'enseignant d'un poste à l'autre) ———
+  const cloud = { db: null, uid: null, assets: null, state: 'local', mode: 'local' };
+
+  // ——— GitHub : séances dans seances.json et corrigés dans corriges/ d'un dépôt privé ———
+  let gh = store.get('github', null); // { owner, repo, token } — reste dans ce navigateur
+  let ghSha = null;
+  const GH_FILE = 'seances.json';
+  const ghPath = (p) => `/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${p.split('/').map(encodeURIComponent).join('/')}`;
+  const ghApi = (path, opts = {}) => fetch('https://api.github.com' + path, {
+    method: opts.method || 'GET', body: opts.body, cache: 'no-store',
+    headers: Object.assign({ Authorization: 'Bearer ' + gh.token, Accept: opts.accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, opts.body ? { 'Content-Type': 'application/json' } : {})
+  });
+  const b64FromBytes = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+  const bytesFromB64 = (b) => Uint8Array.from(atob(b.replace(/\s/g, '')), (c) => c.charCodeAt(0));
+  const ghError = (r) => Object.assign(new Error('github'), { status: r.status });
+  async function ghLoad() {
+    const r = await ghApi(ghPath(GH_FILE));
+    if (r.status === 404) { ghSha = null; return null; }
+    if (!r.ok) throw ghError(r);
+    const j = await r.json(); ghSha = j.sha;
+    return JSON.parse(new TextDecoder().decode(bytesFromB64(j.content)));
+  }
+  async function ghPut(path, b64, message, sha) {
+    const body = { message, content: b64 }; if (sha) body.sha = sha;
+    return ghApi(ghPath(path), { method: 'PUT', body: JSON.stringify(body) });
+  }
+  async function ghSave() {
+    const bundle = { app: 'chrono-seance', version: 1, savedAt: new Date().toISOString(), seance, settings, saved, history: history.filter((x) => !x.example) };
+    const b64 = b64FromBytes(new TextEncoder().encode(JSON.stringify(bundle, null, 1)));
+    let r = await ghPut(GH_FILE, b64, 'Mise à jour des séances', ghSha);
+    if (r.status === 409 || r.status === 422) {
+      // Le fichier a changé ailleurs (autre poste) : on reprend sa version et on écrase avec l'état de ce poste.
+      const g = await ghApi(ghPath(GH_FILE)); ghSha = g.ok ? (await g.json()).sha : null;
+      r = await ghPut(GH_FILE, b64, 'Mise à jour des séances', ghSha);
+    }
+    if (!r.ok) throw ghError(r);
+    ghSha = (await r.json()).content.sha;
+  }
+  async function ghUploadFile(f) {
+    const safe = f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '-').slice(-80);
+    const path = `corriges/${uid()}-${safe}`;
+    const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(f); });
+    const r = await ghPut(path, b64, `Ajout du corrigé ${f.name}`);
+    if (!r.ok) throw ghError(r);
+    return { gh: path, name: f.name, type: f.type };
+  }
+  async function ghFetchFile(path) {
+    const r = await ghApi(ghPath(path), { accept: 'application/vnd.github.raw' });
+    if (!r.ok) throw ghError(r);
+    return r.blob();
+  }
+  const ghMessage = (e) => !e || !e.status ? 'GitHub injoignable : vérifiez la connexion ou le filtrage du réseau'
+    : e.status === 401 ? 'Jeton refusé : il a peut-être expiré'
+    : e.status === 403 ? 'Le jeton n’a pas le droit d’écrire dans ce dépôt'
+    : e.status === 404 ? 'Dépôt introuvable, ou le jeton n’y a pas accès'
+    : `Erreur GitHub (${e.status})`;
+  const CLOUD_DOCS = {
+    state: () => ({ seance, settings }),
+    saved: () => ({ items: saved }),
+    history: () => ({ items: history })
+  };
+  const LOCAL_KEY = { seance: 'state', settings: 'state', saved: 'saved', history: 'history' };
+  const timers = {}, inflight = {};
+  function setSync(state) {
+    cloud.state = state;
+    const el = $('#sync'); if (!el) return;
+    const where = cloud.mode === 'github' ? 'GitHub' : 'votre compte';
+    const label = { local: 'Enregistré dans ce navigateur', loading: `Connexion à ${where}…`, saving: 'Enregistrement…', ok: `Enregistré dans ${where}`, slow: `${where[0].toUpperCase() + where.slice(1)} injoignable pour l’instant`, error: 'Échec de l’enregistrement' }[state];
+    el.textContent = label; el.dataset.state = state;
+  }
+  async function flush(doc) {
+    if (inflight[doc]) { inflight[doc].again = true; return; }
+    inflight[doc] = { again: false }; setSync('saving');
+    if (cloud.mode === 'github') {
+      try { await ghSave(); setSync('ok'); } catch (e) { setSync(e && e.status ? 'error' : 'slow'); toast(ghMessage(e)); }
+      const again = inflight[doc].again; inflight[doc] = null; if (again) flush(doc);
+      return;
+    }
+    try { await cloud.db.doc(`data/users/${cloud.uid}/${doc}`).set(JSON.parse(JSON.stringify(CLOUD_DOCS[doc]()))); setSync('ok'); }
+    catch (e) {
+      setSync('error');
+      if (e && e.code === 'quota_exceeded') toast('Espace plein : supprimez des séances enregistrées');
+    }
+    const again = inflight[doc].again; inflight[doc] = null; if (again) flush(doc);
+  }
+  function persist(key) {
+    store.set(key, { seance, settings, saved, history }[key]);
+    if (cloud.mode === 'github') { if (!cloud.ghReady) return; clearTimeout(timers.gh); timers.gh = setTimeout(() => { timers.gh = null; flush('gh'); }, 4000); return; }
+    if (!cloud.db) return;
+    const doc = LOCAL_KEY[key]; clearTimeout(timers[doc]); timers[doc] = setTimeout(() => flush(doc), 800);
+  }
+  const saveSeance = () => persist('seance');
+  const saveRun = () => store.set('run', run);
+
+  // ——— Formats ———
+  const pad = (n) => String(n).padStart(2, '0');
+  const clock = (sec) => { sec = Math.max(0, Math.round(sec)); const hh = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return hh ? `${hh}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`; };
+  const human = (sec) => {
+    sec = Math.round(Math.abs(sec)); const hh = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+    const parts = []; if (hh) parts.push(hh + ' h'); if (m) parts.push(m + ' min'); if (s && !hh) parts.push(s + ' s');
+    return parts.join(' ') || '0 s';
+  };
+  const hhmm = (d) => `${pad(d.getHours())} h ${pad(d.getMinutes())}`;
+  const dateFr = (t) => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const signed = (sec) => (sec > 0 ? '+' : sec < 0 ? '−' : '') + human(sec);
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2400); }
+
+  // ——— Son ———
+  let ctx = null;
+  function unlockAudio() { try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); } catch (e) {} }
+  function beep(freq, at, len) {
+    if (!ctx) return; const o = ctx.createOscillator(), g = ctx.createGain(); const t0 = ctx.currentTime + at;
+    o.type = 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + len);
+    o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + len + 0.05);
+  }
+  const soundWarn = () => settings.sound && beep(660, 0, 0.5);
+  const soundEnd = () => { if (!settings.sound) return; beep(880, 0, 0.35); beep(880, 0.45, 0.35); beep(1175, 0.9, 0.8); };
+
+  // ——— Maintien de l'écran allumé ———
+  let wake = null;
+  async function keepAwake(on) {
+    try { if (on && !wake && navigator.wakeLock) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => (wake = null)); } else if (!on && wake) { await wake.release(); wake = null; } } catch (e) { wake = null; }
+  }
+
+  // ——— Moteur du chrono (basé sur l'horloge, donc juste même si l'onglet est en arrière-plan) ———
+  function buildRun(s) {
+    return {
+      id: uid(), name: s.name || 'Séance', i: 0, acc: 0, resumedAt: null, startedAt: null, finished: false, warned: false, ended: false,
+      phases: s.phases.map((p0) => {
+        const p = normPhase(p0);
+        const base = { name: p.name || 'Phase', color: p.color, planned: Math.round(p.min * 60), target: Math.round(p.min * 60), real: 0, kind: p.kind };
+        if (p.kind === 'activite') base.questions = p.questions.filter((q) => q.q.trim()).map((q) => ({ q: q.q }));
+        if (p.kind === 'correction') {
+          const a = s.phases.find((x) => x.id === p.linkTo && x.kind === 'activite');
+          if (!a) base.missing = true;
+          else {
+            base.actName = a.name; base.corr = a.corr; base.file = a.file || null; base.link = isHttps(a.link) ? a.link.trim() : '';
+            base.questions = (a.questions || []).filter((q) => q.q.trim() || (q.a || '').trim()).map((q) => ({ q: q.q, a: q.a || '' }));
+            base.open = base.questions.map(() => false);
+          }
+        }
+        return base;
+      })
+    };
+  }
+  const elapsed = () => run.acc + (run.resumedAt ? Date.now() - run.resumedAt : 0);
+  const remaining = () => run.phases[run.i].target * 1000 - elapsed();
+  const syncFlags = () => { const r = remaining(); run.warned = r <= 60000; run.ended = r <= 0; };
+
+  function toggle() {
+    if (!run || run.finished) return;
+    unlockAudio();
+    if (run.resumedAt) { run.acc += Date.now() - run.resumedAt; run.resumedAt = null; keepAwake(false); }
+    else { run.resumedAt = Date.now(); if (!run.startedAt) run.startedAt = Date.now(); keepAwake(true); }
+    saveRun(); renderClasse();
+  }
+  function goNext() {
+    if (!run || run.finished) return;
+    unlockAudio();
+    run.phases[run.i].real = Math.round(elapsed() / 1000);
+    if (run.i >= run.phases.length - 1) return finish();
+    const running = !!run.resumedAt;
+    run.i++; run.acc = 0; run.resumedAt = running ? Date.now() : null; run.warned = false; run.ended = false;
+    saveRun(); renderClasse();
+  }
+  function goPrev() {
+    if (!run || run.finished || run.i === 0) return;
+    run.phases[run.i].real = Math.round(elapsed() / 1000);
+    const running = !!run.resumedAt;
+    run.i--; run.acc = run.phases[run.i].real * 1000; run.resumedAt = running ? Date.now() : null; syncFlags();
+    saveRun(); renderClasse();
+  }
+  function adjust(min) {
+    if (!run || run.finished) return;
+    const p = run.phases[run.i]; p.target = Math.max(60, p.target + min * 60);
+    const r = remaining(); if (r > 60000) run.warned = false; if (r > 0) run.ended = false;
+    saveRun(); renderClasse();
+  }
+  function reveal(which) {
+    if (!run || run.finished) return;
+    const p = run.phases[run.i]; if (p.kind !== 'correction' || !p.open || p.corr !== 'texte') return;
+    if (which === 'next') { const k = p.open.indexOf(false); if (k < 0) return; p.open[k] = true; }
+    else if (which === 'all') p.open = p.open.map(() => true);
+    else if (which === 'none') p.open = p.open.map(() => false);
+    else p.open[which] = !p.open[which];
+    saveRun(); renderClasse();
+  }
+  function finish() {
+    if (!run) return;
+    if (!run.finished) {
+      run.phases[run.i].real = Math.round(elapsed() / 1000);
+      run.finished = true; run.resumedAt = null;
+      if (run.startedAt) {
+        history = history.filter((x) => !x.example);
+        history.unshift({ name: run.name, date: run.startedAt, phases: run.phases.map(({ name, color, planned, real }) => ({ name, color, planned, real })) });
+        history = history.slice(0, 20); persist('history'); bilanSel = 0;
+      }
+    }
+    keepAwake(false); saveRun(); go('bilan');
+  }
+  function tick() {
+    $('#clock').textContent = hhmm(new Date()).replace(' h ', ':');
+    if (!run || run.finished) return;
+    if (run.resumedAt) {
+      const r = remaining(), p = run.phases[run.i];
+      if (!run.warned && r <= 60000 && r > 0 && p.target > 90) { run.warned = true; soundWarn(); saveRun(); }
+      if (!run.ended && r <= 0) { run.ended = true; run.warned = true; soundEnd(); saveRun(); if (settings.auto) { goNext(); return; } }
+    }
+    if (view === 'classe') renderClasse();
+  }
+
+  // ——— Vues ———
+  let view = 'preparer';
+  function go(v) { if (location.hash !== '#' + v) location.hash = v; else show(v); }
+  function show(v) {
+    if (!['preparer', 'classe', 'bilan'].includes(v)) v = run && run.startedAt && !run.finished ? 'classe' : 'preparer';
+    view = v;
+    for (const s of ['preparer', 'classe', 'bilan']) { $('#view-' + s).hidden = s !== v; $('#tab-' + s).setAttribute('aria-selected', String(s === v)); }
+    if (v === 'preparer') renderPrep();
+    if (v === 'classe') { contentKey = ''; renderClasse(); }
+    if (v === 'bilan') renderBilan();
+    renderNavDot();
+  }
+  function renderNavDot() {
+    const t = $('#tab-classe'); const live = run && run.resumedAt && !run.finished;
+    t.textContent = 'En classe'; if (live) t.append(h('span', { class: 'dot', 'aria-label': 'chrono en marche' }));
+  }
+
+  // ——— Préparer ———
+  function renderBudget() {
+    const total = seance.phases.reduce((a, p) => a + (+p.min || 0), 0), slot = +seance.slot || 55, scale = Math.max(total, slot);
+    const bar = h('div', { class: 'budget-bar', 'aria-hidden': 'true' }, seance.phases.map((p) => h('i', { style: `width:${(+p.min || 0) / scale * 100}%;background:var(--${p.color})` })));
+    const diff = total - slot;
+    const verdict = diff > 0 ? h('b', { class: 'over', text: `${diff} min de trop` }) : diff < 0 ? h('b', { class: 'ok', text: `${-diff} min de marge` }) : h('b', { class: 'ok', text: 'Pile le créneau' });
+    $('#budget').replaceChildren(bar, h('div', { class: 'budget-text' }, h('span', null, 'Total ', h('b', { class: 'num', text: `${total} min` }), ` sur ${slot} min`), verdict));
+  }
+  const activities = () => seance.phases.filter((x) => x.kind === 'activite');
+  const rerender = () => { saveSeance(); renderPhases(); renderBudget(); };
+
+  function summaryFor(p) {
+    if (p.kind === 'activite') {
+      const n = p.questions.filter((q) => q.q.trim()).length;
+      const c = p.corr === 'fichier' ? (p.file ? `fichier « ${p.file.name} »` : 'fichier à importer')
+        : p.corr === 'lien' ? (isHttps(p.link) ? 'lien OneDrive' : 'lien à coller') : 'réponses écrites';
+      return [h('b', { text: plural(n, 'question') }), ` · correction : ${c}`];
+    }
+    const a = seance.phases.find((x) => x.id === p.linkTo && x.kind === 'activite');
+    return a ? ['Corrige ', h('b', { text: `« ${a.name} »` })] : [h('b', { text: 'Choisir l’activité à corriger' })];
+  }
+
+  function activityBody(p) {
+    const list = h('ol', { class: 'qedit' });
+    p.questions.forEach((q, k) => {
+      const qt = h('textarea', { rows: '2', id: 'q-' + q.id, placeholder: 'Question affichée aux élèves', 'aria-label': `Question ${k + 1}` }); qt.value = q.q;
+      qt.addEventListener('input', () => { q.q = qt.value; saveSeance(); });
+      const at = h('textarea', { rows: '2', class: 'ans', id: 'a-' + q.id, placeholder: 'Réponse attendue (pour la correction écrite)', 'aria-label': `Réponse ${k + 1}` }); at.value = q.a || '';
+      at.addEventListener('input', () => { q.a = at.value; saveSeance(); });
+      list.append(h('li', null, h('div', { class: 'qa' }, qt, at),
+        h('button', { class: 'btn icon ghost', title: 'Supprimer la question', 'aria-label': `Supprimer la question ${k + 1}`, text: '✕', onclick: () => { p.questions.splice(k, 1); rerender(); } })));
+    });
+    const addQ = h('button', { class: 'btn small', text: '+ Ajouter une question', onclick: () => {
+      const q = { id: uid(), q: '', a: '' }; p.questions.push(q); rerender(); const el = document.getElementById('q-' + q.id); if (el) el.focus();
+    } });
+
+    const radio = (val, label) => {
+      const r = h('input', { type: 'radio', name: 'corr-' + p.id, id: `corr-${p.id}-${val}`, value: val }); r.checked = p.corr === val;
+      r.addEventListener('change', () => { p.corr = val; rerender(); });
+      return h('label', { class: 'check', for: `corr-${p.id}-${val}` }, r, label);
+    };
+    const fileIn = h('input', { type: 'file', accept: 'image/*,application/pdf', id: 'f-' + p.id, class: 'vis-hidden' });
+    fileIn.addEventListener('change', async () => {
+      const f = fileIn.files && fileIn.files[0]; if (!f) return;
+      if (!/^image\/|application\/pdf/.test(f.type)) { toast('Choisissez une image ou un PDF'); return; }
+      if (cloud.mode === 'github') {
+        if (f.size > 40 * 1024 * 1024) { toast('Fichier trop lourd (40 Mo maximum)'); return; }
+        toast('Envoi vers GitHub…');
+        try { p.file = await ghUploadFile(f); p.corr = 'fichier'; rerender(); toast('Corrigé rangé dans votre dépôt privé'); }
+        catch (e) { toast(ghMessage(e)); }
+        return;
+      }
+      if (cloud.assets) {
+        toast('Import en cours…');
+        try {
+          const res = await cloud.assets.upload(f, f.type === 'image/jpg' ? { type: 'image/jpeg' } : undefined);
+          p.file = { asset: res.id, name: f.name, type: res.contentType }; p.corr = 'fichier'; rerender();
+          toast('Corrigé importé dans votre compte');
+        } catch (e) {
+          const code = e && e.code;
+          toast(code === 'too_large' ? 'Fichier trop lourd (20 Mo maximum)'
+            : code === 'unsupported_type' ? 'Format non accepté : utilisez un PDF ou une image PNG, JPEG, GIF ou WebP'
+            : code === 'quota_or_state' ? 'Espace de stockage plein'
+            : 'Import impossible pour l’instant, réessayez');
+        }
+        return;
+      }
+      const id = uid(); const ok = await files.put(id, f);
+      p.file = { id, name: f.name, type: f.type }; p.corr = 'fichier'; rerender();
+      toast(ok ? 'Corrigé gardé dans ce navigateur seulement' : 'Corrigé gardé pour cette session seulement');
+    });
+    const fileRow = p.corr === 'fichier' ? h('div', { class: 'file-row' },
+      p.file ? h('span', null, '📄 ', h('span', { class: 'fname', text: p.file.name }), p.file.asset || p.file.gh ? null : h('span', { class: 'muted', text: ' (ce navigateur seulement)' })): h('span', { class: 'muted', text: 'Aucun fichier importé.' }),
+      h('label', { class: 'btn small', for: 'f-' + p.id, tabindex: '0', onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } } }, p.file ? 'Remplacer…' : 'Importer depuis OneDrive…'),
+      fileIn,
+      p.file ? h('button', { class: 'btn small ghost', text: 'Retirer', onclick: () => { p.file = null; rerender(); } }) : null,
+      h('p', { class: 'hint', style: 'flex-basis:100%', text: `Choisissez le fichier dans votre dossier OneDrive. Une copie est gardée ${cloud.mode === 'github' ? 'dans votre dépôt GitHub privé' : cloud.assets ? 'dans votre compte Claude' : 'dans ce navigateur'} pour l’afficher en classe ; si vous modifiez le corrigé, importez-le de nouveau.` })
+    ) : null;
+    let linkField = null;
+    if (p.corr === 'lien') {
+      const li = h('input', { type: 'text', id: 'lnk-' + p.id, inputmode: 'url', autocomplete: 'off', placeholder: 'https://…sharepoint.com/…', 'aria-label': 'Lien de partage OneDrive' }); li.value = p.link || '';
+      const msg = h('p', { class: 'hint' });
+      const check = () => { msg.textContent = !li.value.trim() ? 'Dans OneDrive : clic droit sur le fichier › Partager › Copier le lien, puis collez-le ici.' : isHttps(li.value) ? 'Lien enregistré. En classe, un bouton ouvrira le corrigé dans un nouvel onglet.' : 'Le lien doit commencer par https://'; };
+      li.addEventListener('input', () => { p.link = li.value.trim(); saveSeance(); check(); });
+      li.addEventListener('change', () => renderPhases());
+      check();
+      linkField = h('div', { class: 'linkfield' }, li, msg);
+    }
+
+    const linked = seance.phases.find((x) => x.kind === 'correction' && x.linkTo === p.id);
+    const linkRow = linked
+      ? h('p', { class: 'hint', text: `Corrigée par la phase ${seance.phases.indexOf(linked) + 1} « ${linked.name} ».` })
+      : h('div', null, h('button', { class: 'btn small', text: '+ Ajouter la phase de correction juste après', onclick: () => {
+          const c = normPhase({ id: uid(), name: 'Correction', min: Math.max(5, Math.round(p.min / 3)), color: p.color, kind: 'correction', linkTo: p.id });
+          seance.phases.splice(seance.phases.indexOf(p) + 1, 0, c); rerender(); toast('Phase de correction ajoutée');
+        } }));
+
+    return [h('div', { class: 'sub', text: 'Questions' }), p.questions.length ? list : h('p', { class: 'hint', text: 'Pas encore de question. Elles s’afficheront en grand pendant l’activité.' }), h('div', null, addQ),
+      h('div', { class: 'sub', text: 'Correction' }), h('div', { class: 'radio-row' }, radio('texte', 'Mes réponses écrites ci-dessus'), radio('fichier', 'Fichier importé depuis OneDrive'), radio('lien', 'Lien de partage OneDrive')), fileRow, linkField, linkRow];
+  }
+  function correctionBody(p) {
+    const acts = activities();
+    if (!acts.length) return [h('p', { class: 'hint', text: 'Ajoutez d’abord une phase de type Activité, avec ses questions.' })];
+    const sel = h('select', { id: 'link-' + p.id, 'aria-label': 'Activité corrigée' },
+      h('option', { value: '', text: 'Choisir une activité…' }), acts.map((a) => h('option', { value: a.id, text: `${seance.phases.indexOf(a) + 1}. ${a.name}` })));
+    sel.value = p.linkTo || '';
+    sel.addEventListener('change', () => { p.linkTo = sel.value || null; rerender(); });
+    const a = acts.find((x) => x.id === p.linkTo);
+    const what = !a ? '' : a.corr === 'fichier' ? (a.file ? `Affichera le fichier « ${a.file.name} ».` : 'L’activité doit avoir un fichier importé.')
+      : a.corr === 'lien' ? (isHttps(a.link) ? 'Affichera un bouton pour ouvrir le corrigé OneDrive.' : 'L’activité doit avoir un lien OneDrive.') : `Affichera les ${plural(a.questions.length, 'question')} et vos réponses, une par une ou toutes d’un coup.`;
+    return [h('label', { class: 'field' }, h('span', { text: 'Activité corrigée' }), sel), what ? h('p', { class: 'hint', text: what }) : null];
+  }
+
+  function renderPhases() {
+    const ol = $('#phases'); ol.replaceChildren();
+    seance.phases.forEach((p, i) => {
+      const name = h('input', { type: 'text', class: 'pname', id: 'pn-' + p.id, 'aria-label': `Nom de la phase ${i + 1}`, autocomplete: 'off' }); name.value = p.name;
+      name.addEventListener('input', () => { p.name = name.value; saveSeance(); });
+      name.addEventListener('change', () => renderPhases());
+      const kind = h('select', { class: 'kind', id: 'pk-' + p.id, 'aria-label': `Type de la phase ${i + 1}` }, Object.entries(KINDS).map(([v, t]) => h('option', { value: v, text: t })));
+      kind.value = p.kind;
+      kind.addEventListener('change', () => {
+        p.kind = kind.value;
+        if (p.kind === 'correction' && !p.linkTo) { const prev = seance.phases.slice(0, i).reverse().find((x) => x.kind === 'activite'); if (prev) p.linkTo = prev.id; }
+        if (p.kind !== 'simple') openDetails.add(p.id);
+        rerender();
+      });
+      const dur = h('input', { type: 'number', id: 'pd-' + p.id, min: '1', max: '240', step: '1', 'aria-label': `Durée de la phase ${i + 1} en minutes` }); dur.value = p.min;
+      dur.addEventListener('input', () => { const v = Math.round(+dur.value); if (v >= 1) { p.min = v; saveSeance(); renderBudget(); } });
+      const move = (d) => { const j = i + d; if (j < 0 || j >= seance.phases.length) return; [seance.phases[i], seance.phases[j]] = [seance.phases[j], seance.phases[i]]; rerender(); };
+
+      const main = h('div', { class: 'phase-main' },
+        h('span', { class: 'idx', text: String(i + 1) }),
+        h('button', { class: 'swatch', style: `background:var(--${p.color})`, title: 'Changer la couleur', 'aria-label': 'Changer la couleur', onclick: () => { p.color = COLORS[(COLORS.indexOf(p.color) + 1) % COLORS.length]; rerender(); } }),
+        name, kind,
+        h('label', { class: 'dur' }, dur, h('em', { text: 'min' })),
+        h('div', { class: 'row-actions' },
+          h('button', { class: 'btn', title: 'Monter', 'aria-label': 'Monter', onclick: () => move(-1), text: '↑' }),
+          h('button', { class: 'btn', title: 'Descendre', 'aria-label': 'Descendre', onclick: () => move(1), text: '↓' }),
+          h('button', { class: 'btn', title: 'Supprimer', 'aria-label': 'Supprimer la phase', onclick: () => { if (seance.phases.length > 1) { seance.phases.splice(i, 1); rerender(); } }, text: '✕' })
+        ));
+      let detail = null;
+      if (p.kind !== 'simple') {
+        detail = h('details', { class: 'phase-detail', open: openDetails.has(p.id) }, h('summary', null, summaryFor(p)),
+          h('div', { class: 'detail-body' }, p.kind === 'activite' ? activityBody(p) : correctionBody(p)));
+        detail.addEventListener('toggle', () => { if (detail.open) openDetails.add(p.id); else openDetails.delete(p.id); });
+      }
+      ol.append(h('li', { class: 'phase' }, main, detail));
+    });
+  }
+  function renderSaved() {
+    const ul = $('#saved'); ul.replaceChildren();
+    if (!saved.length) { ul.append(h('li', { class: 'muted', style: 'font-size:.9rem', text: 'Aucune séance enregistrée. Composez votre déroulé puis cliquez sur « Enregistrer ».' })); return; }
+    saved.forEach((s, i) => {
+      const total = s.phases.reduce((a, p) => a + p.min, 0);
+      ul.append(h('li', null,
+        h('button', { class: 'linklike', onclick: () => { seance = JSON.parse(JSON.stringify(s)); seance.phases = seance.phases.map(normPhase); saveSeance(); renderPrep(); toast('Séance chargée'); } },
+          h('div', { class: 'name', text: s.name }), h('div', { class: 'meta', text: `${s.phases.length} phases · ${total} min` })),
+        h('button', { class: 'btn icon ghost', title: 'Supprimer', 'aria-label': `Supprimer ${s.name}`, onclick: () => { saved.splice(i, 1); persist('saved'); renderSaved(); }, text: '✕' })
+      ));
+    });
+  }
+  function renderPrep() {
+    $('#seance-name').value = seance.name; $('#slot').value = seance.slot || 55;
+    renderBudget(); renderPhases(); renderSaved();
+    $('#launch-note').hidden = !(run && run.startedAt && !run.finished);
+  }
+  $('#seance-name').addEventListener('input', (e) => { seance.name = e.target.value; saveSeance(); });
+  $('#slot').addEventListener('input', (e) => { const v = Math.round(+e.target.value); if (v >= 5) { seance.slot = v; saveSeance(); renderBudget(); } });
+  $('#add-phase').addEventListener('click', () => {
+    const p = normPhase({ id: uid(), name: 'Nouvelle phase', min: 5, color: COLORS[seance.phases.length % COLORS.length] });
+    seance.phases.push(p); rerender();
+    const el = document.getElementById('pn-' + p.id); if (el) { el.focus(); el.select(); }
+  });
+  $('#save-seance').addEventListener('click', () => {
+    const copy = JSON.parse(JSON.stringify(seance)); const k = saved.findIndex((s) => s.name === copy.name);
+    if (k >= 0) saved[k] = copy; else saved.unshift(copy);
+    persist('saved'); renderSaved(); toast(k >= 0 ? 'Séance mise à jour' : 'Séance enregistrée');
+  });
+  $('#launch').addEventListener('click', () => { unlockAudio(); run = buildRun(seance); saveRun(); go('classe'); });
+  TEMPLATES.forEach((t) => {
+    const total = t.phases.reduce((a, p) => a + p[1], 0);
+    $('#templates').append(h('li', null, h('button', { class: 'linklike', onclick: () => { seance = fromTemplate(t); saveSeance(); renderPrep(); toast('Modèle chargé'); } },
+      h('div', { class: 'name', text: t.name }), h('div', { class: 'meta', text: t.phases.map((p) => p[0]).join(' · ') + ` — ${total} min` }))));
+  });
+  [1, 2, 3, 5, 10, 15].forEach((m) => $('#quick').append(h('button', { class: 'btn', onclick: () => {
+    unlockAudio(); run = buildRun({ name: `Minuteur ${m} min`, phases: [{ name: 'Minuteur', min: m, color: 'p1' }] });
+    run.resumedAt = run.startedAt = Date.now(); keepAwake(true); saveRun(); go('classe');
+  }, text: `${m} min` })));
+
+  // ——— Affichage des questions et des corrections ———
+  let pdfLib = null;
+  const PDF_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  const loadScript = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.append(s); });
+  function loadPdfJs() {
+    if (!pdfLib) pdfLib = loadScript(PDF_BASE + 'pdf.worker.min.js').then(() => loadScript(PDF_BASE + 'pdf.min.js')).then(() => window.pdfjsLib || window['pdfjs-dist/build/pdf']);
+    pdfLib.catch(() => (pdfLib = null));
+    return pdfLib;
+  }
+  async function showFile(file, box, key) {
+    const missing = () => box.replaceChildren(h('p', { class: 'notice', text: `Le corrigé « ${file.name} » n’est pas disponible ici. Importez-le de nouveau dans Préparer.` }));
+    const isImg = /^image\//.test(file.type || '');
+    let blob = null;
+    if (file.gh) {
+      if (cloud.mode !== 'github') { box.replaceChildren(h('p', { class: 'notice', text: `Le corrigé « ${file.name} » est dans votre dépôt GitHub : connectez ce navigateur à GitHub dans Préparer.` })); return; }
+      try { blob = await ghFetchFile(file.gh); if (file.type) blob = new Blob([blob], { type: file.type }); } catch (e) { blob = null; }
+    } else if (file.asset) {
+      const url = '/_blob/' + file.asset;
+      if (isImg) {
+        const img = h('img', { alt: `Correction : ${file.name}` }); img.onerror = missing; img.src = url; box.replaceChildren(img); return;
+      }
+      try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); blob = await r.blob(); } catch (e) { blob = null; }
+    } else blob = await files.get(file.id);
+    if (key !== contentKey) return;
+    if (!blob) { missing(); return; }
+    if (isImg || /^image\//.test(blob.type)) {
+      const img = h('img', { alt: `Correction : ${file.name}` }); img.src = URL.createObjectURL(blob); box.replaceChildren(img); return;
+    }
+    try {
+      const lib = await loadPdfJs();
+      const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
+      if (key !== contentKey) return;
+      box.replaceChildren();
+      for (let n = 1; n <= doc.numPages; n++) {
+        const page = await doc.getPage(n); if (key !== contentKey) return;
+        const w = Math.max(400, box.clientWidth || 900), base = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: (w / base.width) * Math.min(2, window.devicePixelRatio || 1) });
+        const c = h('canvas', { 'aria-label': `Page ${n} de ${file.name}` }); c.width = vp.width; c.height = vp.height;
+        box.append(c);
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      }
+    } catch (e) {
+      if (key === contentKey) box.replaceChildren(h('p', { class: 'notice', text: 'Impossible d’afficher ce PDF ici. Essayez de l’enregistrer en image (capture ou export PNG) puis de le joindre.' }));
+    }
+  }
+  let contentKey = '';
+  function renderContent(p) {
+    const box = $('#content'), stage = $('#stage');
+    const key = [run.id, run.i, run.finished, p.kind, (p.open || []).join(',')].join('|');
+    if (key === contentKey) return; contentKey = key;
+    let nodes = null;
+    if (!run.finished && p.kind === 'activite' && p.questions && p.questions.length) {
+      nodes = [h('div', { class: 'content-bar' }, h('h3', { text: plural(p.questions.length, 'question') })),
+        h('ol', { class: 'qs' }, p.questions.map((q) => h('li', null, h('div', { class: 'qtext', text: q.q }))))];
+    } else if (!run.finished && p.kind === 'correction') {
+      if (p.missing) nodes = [h('p', { class: 'notice', text: 'Cette correction n’est liée à aucune activité. Choisissez l’activité dans Préparer.' })];
+      else if (p.corr === 'fichier') {
+        const fv = h('div', { class: 'file-view' }, h('p', { class: 'notice', text: p.file ? 'Chargement de la correction…' : 'Aucun fichier de correction joint à cette activité.' }));
+        nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` }), p.file ? h('span', { class: 'muted', text: p.file.name }) : null), fv];
+        if (p.file) setTimeout(() => showFile(p.file, fv, key));
+      } else if (p.corr === 'lien') {
+        nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` })),
+          p.link ? h('a', { class: 'btn primary open-link', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le corrigé dans OneDrive ↗')
+                 : h('p', { class: 'notice', text: 'Aucun lien OneDrive enregistré pour cette activité.' }),
+          p.questions.length ? h('ol', { class: 'qs' }, p.questions.map((q) => h('li', null, h('div', { class: 'qtext', text: q.q })))) : null];
+      } else if (p.questions.length) {
+        const shown = p.open.filter(Boolean).length, total = p.open.length;
+        nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName} · ${shown}/${total} réponses` }),
+            h('div', { class: 'actions' },
+              h('button', { class: 'btn small primary', text: 'Réponse suivante', disabled: shown === total, onclick: () => reveal('next') }),
+              h('button', { class: 'btn small', text: 'Tout afficher', disabled: shown === total, onclick: () => reveal('all') }),
+              h('button', { class: 'btn small ghost', text: 'Tout masquer', disabled: shown === 0, onclick: () => reveal('none') }))),
+          h('ol', { class: 'qs' }, p.questions.map((q, k) => h('li', null, h('div', { class: 'qtext', text: q.q }),
+            p.open[k]
+              ? h('div', { class: 'answer' + (q.a.trim() ? '' : ' empty-ans'), title: 'Cliquer pour masquer', onclick: () => reveal(k) }, h('b', { text: 'Réponse' }), q.a.trim() || 'Pas de réponse écrite pour cette question.')
+              : h('button', { class: 'reveal', text: 'Afficher la réponse', onclick: () => reveal(k) }))))];
+      }
+    }
+    stage.classList.toggle('has-content', !!nodes);
+    box.hidden = !nodes;
+    box.replaceChildren(...(nodes || []));
+    if (nodes) box.scrollTop = 0;
+  }
+
+  // ——— En classe ———
+  function renderClasse() {
+    const stage = $('#stage');
+    if (!run) run = buildRun(seance);
+    const p = run.phases[run.i], n = run.phases.length;
+    const done = run.finished, rem = done ? 0 : remaining(), el = done ? p.real * 1000 : elapsed();
+    const running = !!run.resumedAt && !done;
+    stage.classList.toggle('over', !done && rem <= 0 && el > 0);
+    stage.classList.toggle('warn', !done && rem > 0 && rem <= 60000 && p.target > 90);
+
+    $('#timeline').replaceChildren(...run.phases.map((q, j) => {
+      const frac = j < run.i ? 1 : j > run.i ? 0 : Math.min(1, el / (q.target * 1000));
+      return h('div', { class: 'seg' + (j === run.i && !done ? ' cur' : ''), style: `flex:${q.target} 1 0;--c:var(--${q.color})`, title: q.name }, h('i', { style: `width:${(done ? 1 : frac) * 100}%` }));
+    }));
+    $('#st-seance').replaceChildren(h('b', { text: run.name }), `  ·  phase ${run.i + 1} sur ${n}`);
+    let after = 0; for (let j = run.i + 1; j < n; j++) after += run.phases[j].target;
+    const endAt = new Date(Date.now() + Math.max(0, rem) + after * 1000);
+    $('#st-end').textContent = done ? 'Séance terminée' : `Fin prévue à ${hhmm(endAt)}`;
+    $('#st-phase').replaceChildren(h('i', { style: `--c:var(--${p.color})` }), p.name);
+    $('#st-phase').style.setProperty('--c', `var(--${p.color})`);
+    $('#digits').textContent = done ? '00:00' : rem >= 0 ? clock(Math.ceil(rem / 1000)) : '+' + clock(Math.floor(-rem / 1000));
+    const nx = run.phases[run.i + 1];
+    $('#st-status').textContent = done ? 'Séance terminée — voir le bilan'
+      : rem <= 0 ? `Temps dépassé · prévu ${human(p.target)}`
+      : !run.startedAt ? 'Prêt · appuyez sur Démarrer'
+      : !running ? 'En pause'
+      : rem <= 60000 && p.target > 90 ? 'Dernière minute' : (stage.classList.contains('has-content') && nx ? `Ensuite : ${nx.name}` : `sur ${human(p.target)}`);
+    $('#st-next').replaceChildren(...(nx ? ['Ensuite :', h('b', { text: nx.name }), `· ${human(nx.target)}`] : [done ? '' : 'Dernière phase de la séance']));
+    $('#c-toggle').textContent = done ? 'Terminée' : running ? 'Pause' : run.startedAt ? 'Reprendre' : 'Démarrer';
+    $('#c-toggle').disabled = done;
+    $('#c-prev').disabled = done || run.i === 0;
+    $('#c-next').disabled = done;
+    $('#c-next').title = run.i === n - 1 ? 'Terminer la séance (→)' : 'Phase suivante (→)';
+    $('#c-minus').disabled = $('#c-plus').disabled = $('#c-end').disabled = done;
+    renderContent(p);
+    renderNavDot();
+  }
+  $('#c-toggle').addEventListener('click', toggle);
+  $('#c-next').addEventListener('click', goNext);
+  $('#c-prev').addEventListener('click', goPrev);
+  $('#c-plus').addEventListener('click', () => adjust(1));
+  $('#c-minus').addEventListener('click', () => adjust(-1));
+  $('#c-end').addEventListener('click', () => finish());
+  function fullscreen() {
+    const st = $('#stage');
+    try { if (document.fullscreenElement) document.exitFullscreen(); else if (st.requestFullscreen) st.requestFullscreen().catch(() => toast('Plein écran indisponible ici')); else toast('Plein écran indisponible ici'); } catch (e) { toast('Plein écran indisponible ici'); }
+  }
+  $('#c-full').addEventListener('click', fullscreen);
+  document.addEventListener('fullscreenchange', () => { if (run && run.phases[run.i].corr === 'fichier') { contentKey = ''; renderClasse(); } });
+  $('#opt-sound').checked = settings.sound; $('#opt-auto').checked = settings.auto;
+  $('#opt-sound').addEventListener('change', (e) => { settings.sound = e.target.checked; persist('settings'); if (settings.sound) { unlockAudio(); beep(660, 0, 0.2); } });
+  $('#opt-auto').addEventListener('change', (e) => { settings.auto = e.target.checked; persist('settings'); });
+  document.addEventListener('keydown', (e) => {
+    if (view !== 'classe' || (e.target.closest && e.target.closest('input, textarea, select')) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === ' ') { if (e.target.closest && e.target.closest('button')) return; e.preventDefault(); toggle(); }
+    else if (e.key === 'ArrowRight') goNext();
+    else if (e.key === 'ArrowLeft') goPrev();
+    else if (e.key === '+' || e.key === '=') adjust(1);
+    else if (e.key === '-' || e.key === '−') adjust(-1);
+    else if (e.key === 'r' || e.key === 'R') reveal('next');
+    else if (e.key === 'f' || e.key === 'F') fullscreen();
+  });
+
+  // ——— Bilan ———
+  function bilanSource() {
+    if (run && run.startedAt && !run.finished) {
+      const ph = run.phases.map((q, j) => ({ name: q.name, color: q.color, planned: q.planned, real: j === run.i ? Math.round(elapsed() / 1000) : q.real, reached: j <= run.i }));
+      return { live: true, name: run.name, date: run.startedAt, phases: ph };
+    }
+    return history[bilanSel] || null;
+  }
+  function renderBilan() {
+    const main = $('#bilan-main'); const b = bilanSource();
+    if (!b) {
+      main.replaceChildren(h('div', { class: 'empty' }, h('h2', { text: 'Pas encore de bilan' }),
+        h('p', { text: 'Lancez une séance dans « En classe » : à la fin, vous verrez ici le temps prévu et le temps réel de chaque phase.' }),
+        h('button', { class: 'btn primary', onclick: () => go('preparer'), text: 'Préparer une séance' })));
+    } else {
+      const tp = b.phases.reduce((a, q) => a + q.planned, 0), tr = b.phases.reduce((a, q) => a + (q.real || 0), 0);
+      const rows = b.phases.map((q) => {
+        const ok = q.real > 0 || (b.live && q.reached), d = q.real - q.planned;
+        return h('tr', null, h('td', null, h('span', { class: 'sw', style: `--c:var(--${q.color})` }), q.name),
+          h('td', { class: 'n', text: human(q.planned) }), h('td', { class: 'n', text: ok ? human(q.real) : '—' }),
+          h('td', { class: 'n ' + (!ok ? '' : d > 30 ? 'plus' : d < -30 ? 'minus' : ''), text: ok ? signed(d) : '—' }));
+      });
+      const dt = tr - tp;
+      const table = h('div', { class: 'table-wrap' }, h('table', null,
+        h('thead', null, h('tr', null, h('th', { text: 'Phase' }), h('th', { class: 'n', text: 'Prévu' }), h('th', { class: 'n', text: 'Réel' }), h('th', { class: 'n', text: 'Écart' }))),
+        h('tbody', null, rows),
+        h('tfoot', null, h('tr', null, h('td', { text: 'Total' }), h('td', { class: 'n', text: human(tp) }), h('td', { class: 'n', text: human(tr) }), h('td', { class: 'n ' + (dt > 30 ? 'plus' : dt < -30 ? 'minus' : ''), text: signed(dt) })))));
+      const scale = Math.max(tp, tr) || 1;
+      const cmp = h('div', { class: 'compare', 'aria-hidden': 'true' },
+        h('div', { class: 'cmp-row' }, 'Prévu', h('div', { class: 'cmp-bar' }, b.phases.map((q) => h('i', { style: `width:${q.planned / scale * 100}%;--c:var(--${q.color});opacity:.45` })))),
+        h('div', { class: 'cmp-row' }, 'Réel', h('div', { class: 'cmp-bar' }, b.phases.map((q) => h('i', { style: `width:${(q.real || 0) / scale * 100}%;--c:var(--${q.color})` })))));
+      const done = b.phases.filter((q) => q.real > 0);
+      const worst = done.slice().sort((a, c) => (c.real - c.planned) - (a.real - a.planned))[0];
+      const best = done.slice().sort((a, c) => (a.real - a.planned) - (c.real - c.planned))[0];
+      const tips = [];
+      if (worst && worst.real - worst.planned > 60) tips.push(`Plus gros dépassement : « ${worst.name} » (${signed(worst.real - worst.planned)}).`);
+      if (best && best.real - best.planned < -60) tips.push(`Plus rapide que prévu : « ${best.name} » (${signed(best.real - best.planned)}).`);
+      if (!tips.length && done.length) tips.push('Déroulé respecté à la minute près.');
+      const title = h('div', null, h('h2', null, b.name, b.live ? h('span', { class: 'chip live', text: 'En cours' }) : null, b.example ? h('span', { class: 'chip', text: 'Exemple' }) : null),
+        h('p', { class: 'muted', text: dateFr(b.date) + ' · début ' + hhmm(new Date(b.date)) }));
+      const copyBtn = h('button', { class: 'btn', text: 'Copier le bilan', onclick: () => copyBilan(b) });
+      main.replaceChildren(h('div', { class: 'bilan-head' }, title, copyBtn), cmp, table, tips.length ? h('p', { class: 'insight', text: tips.join(' ') }) : null);
+    }
+    const ul = $('#history'); ul.replaceChildren();
+    if (!history.length) ul.append(h('li', { class: 'muted', style: 'font-size:.9rem', text: 'Les séances terminées apparaîtront ici.' }));
+    history.forEach((x, i) => {
+      const tp = x.phases.reduce((a, q) => a + q.planned, 0), tr = x.phases.reduce((a, q) => a + q.real, 0);
+      ul.append(h('li', null, h('button', { class: 'linklike', onclick: () => { bilanSel = i; if (run && !run.finished && run.startedAt) { toast('Une séance est en cours : son bilan s’affiche en premier'); } renderBilan(); } },
+        h('div', { class: 'name' }, x.name, x.example ? h('span', { class: 'chip', text: 'Exemple' }) : null, i === bilanSel && !(run && run.startedAt && !run.finished) ? h('span', { class: 'chip', text: 'Affiché' }) : null),
+        h('div', { class: 'meta num', text: `${dateFr(x.date)} · ${human(tp)} prévus → ${human(tr)}` }))));
+    });
+  }
+  function copyBilan(b) {
+    const lines = [`${b.name} — ${new Date(b.date).toLocaleDateString('fr-FR')}`];
+    b.phases.forEach((q) => lines.push(`${q.name} : prévu ${human(q.planned)}, réel ${q.real ? human(q.real) : '—'}${q.real ? ` (${signed(q.real - q.planned)})` : ''}`));
+    const tp = b.phases.reduce((a, q) => a + q.planned, 0), tr = b.phases.reduce((a, q) => a + (q.real || 0), 0);
+    lines.push(`Total : prévu ${human(tp)}, réel ${human(tr)} (${signed(tr - tp)})`);
+    const text = lines.join('\n');
+    try { navigator.clipboard.writeText(text).then(() => toast('Bilan copié'), () => fallbackCopy(text)); } catch (e) { fallbackCopy(text); }
+  }
+  function fallbackCopy(text) {
+    const ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = text; document.body.append(ta); ta.select();
+    try { document.execCommand('copy'); toast('Bilan copié'); } catch (e) { toast('Copie impossible ici'); } ta.remove();
+  }
+  $('#clear-history').addEventListener('click', () => { history = []; persist('history'); bilanSel = 0; renderBilan(); toast('Historique effacé'); });
+
+  // ——— Démarrage ———
+  document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && run && run.resumedAt && !run.finished) keepAwake(true); });
+  if (!run) { run = buildRun(seance); saveRun(); }
+  show(location.hash.slice(1));
+  tick(); setInterval(tick, 250);
+  const onClaude = !!(window.claude && window.claude.use);
+  if (gh && !onClaude) initGithub(); else initCloud();
+  renderGh();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timers.gh) { clearTimeout(timers.gh); timers.gh = null; flush('gh'); } });
+
+  function applyBundle(s, savedItems, historyItems) {
+    if (s && s.seance) { seance = JSON.parse(JSON.stringify(s.seance)); seance.phases = (seance.phases || []).map(normPhase); store.set('seance', seance); }
+    if (s && s.settings) { settings = Object.assign({ sound: true, auto: false }, s.settings); store.set('settings', settings); $('#opt-sound').checked = settings.sound; $('#opt-auto').checked = settings.auto; }
+    if (Array.isArray(savedItems)) { saved = JSON.parse(JSON.stringify(savedItems)); store.set('saved', saved); }
+    if (Array.isArray(historyItems)) { history = JSON.parse(JSON.stringify(historyItems)); if (!history.length) history = [EXAMPLE_HISTORY]; store.set('history', history); }
+    if (view === 'preparer') renderPrep();
+    if (view === 'bilan') renderBilan();
+    if (run && !run.startedAt) { run = buildRun(seance); saveRun(); if (view === 'classe') { contentKey = ''; renderClasse(); } }
+  }
+
+  async function initGithub() {
+    cloud.mode = 'github'; cloud.ghReady = false; setSync('loading');
+    try {
+      const data = await ghLoad();
+      if (data) { applyBundle(data, data.saved, data.history); cloud.ghReady = true; setSync('ok'); toast('Séances chargées depuis GitHub'); }
+      else { await ghSave(); cloud.ghReady = true; setSync('ok'); toast('Premier enregistrement dans GitHub effectué'); }
+    } catch (e) { setSync(e && e.status ? 'error' : 'slow'); toast(ghMessage(e)); }
+    renderGh();
+  }
+
+  function renderGh() {
+    const panel = $('#gh-panel');
+    if (onClaude) { panel.hidden = true; return; }
+    panel.hidden = false;
+    if (gh) {
+      panel.replaceChildren(h('h3', { text: 'Synchronisation GitHub' }),
+        h('p', null, 'Connecté au dépôt ', h('b', { text: `${gh.owner}/${gh.repo}` }), '.'),
+        h('p', { class: 'hint', text: 'Vos séances et vos corrigés importés y sont enregistrés. Le jeton reste dans ce navigateur.' }),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn small', text: 'Recharger depuis GitHub', onclick: () => initGithub() }),
+          h('button', { class: 'btn small ghost', text: 'Déconnecter ce navigateur', onclick: () => {
+            if (timers.gh) { clearTimeout(timers.gh); timers.gh = null; }
+            gh = null; try { localStorage.removeItem('chrono:github'); } catch (e) {}
+            cloud.mode = 'local'; cloud.ghReady = false; setSync('local'); renderGh(); toast('Jeton retiré de ce navigateur');
+          } })));
+      return;
+    }
+    const owner = h('input', { type: 'text', id: 'gh-owner', autocomplete: 'off', placeholder: 'votre-identifiant' });
+    const repo = h('input', { type: 'text', id: 'gh-repo', autocomplete: 'off' }); repo.value = 'seance-donnees';
+    const token = h('input', { type: 'password', id: 'gh-token', autocomplete: 'off', placeholder: 'github_pat_…' });
+    const msg = h('p', { class: 'hint', text: 'Retrouvez vos séances et corrigés sur tous vos postes. Il faut un dépôt privé et un jeton limité à ce dépôt (voir le README).' });
+    const go = h('button', { class: 'btn primary small', type: 'submit', text: 'Connecter' });
+    const form = h('form', { class: 'detail-body', style: 'padding:0' },
+      h('label', { class: 'field' }, h('span', { text: 'Identifiant GitHub' }), owner),
+      h('label', { class: 'field' }, h('span', { text: 'Dépôt privé des données' }), repo),
+      h('label', { class: 'field' }, h('span', { text: 'Jeton d’accès (fine-grained)' }), token),
+      h('div', { class: 'actions' }, go), msg);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cand = { owner: owner.value.trim(), repo: repo.value.trim(), token: token.value.trim() };
+      if (!cand.owner || !cand.repo || !cand.token) { msg.textContent = 'Remplissez les trois champs.'; return; }
+      go.disabled = true; msg.textContent = 'Vérification…';
+      const prev = gh; gh = cand;
+      try {
+        const r = await ghApi(`/repos/${encodeURIComponent(cand.owner)}/${encodeURIComponent(cand.repo)}`);
+        if (!r.ok) throw ghError(r);
+        const j = await r.json();
+        if (!j.private) { gh = prev; go.disabled = false; msg.textContent = 'Ce dépôt est public : vos corrigés seraient visibles par tous. Rendez-le privé (Settings › Danger Zone › Change visibility) ou choisissez un dépôt privé.'; return; }
+        if (j.permissions && !j.permissions.push) throw { status: 403 };
+        store.set('github', cand); token.value = '';
+        await initGithub();
+      } catch (err) { gh = prev; go.disabled = false; msg.textContent = ghMessage(err); }
+    });
+    panel.replaceChildren(h('h3', { text: 'Synchronisation GitHub' }), form);
+  }
+
+  async function initCloud() {
+    const c = window.claude;
+    if (!c || !c.use) return setSync('local');
+    setSync('loading');
+    const [db, user, assets] = await Promise.all(['db', 'user', 'assets'].map((n) => c.use(n).catch(() => null)));
+    cloud.assets = assets;
+    const id = user ? await user.id().catch(() => null) : null;
+    if (!db || !id) return setSync('local');
+    cloud.db = db; cloud.uid = id;
+    const slow = setTimeout(() => setSync('slow'), 10000);
+    try {
+      const [st, sv, hi] = await Promise.all(['state', 'saved', 'history'].map((d) => db.doc(`data/users/${id}/${d}`).get()));
+      clearTimeout(slow);
+      const s = st.exists ? st.data() : null, v = sv.exists ? sv.data() : null, hh = hi.exists ? hi.data() : null;
+      if (s && s.seance) { seance = JSON.parse(JSON.stringify(s.seance)); seance.phases = (seance.phases || []).map(normPhase); store.set('seance', seance); }
+      if (s && s.settings) { settings = Object.assign({ sound: true, auto: false }, s.settings); store.set('settings', settings); $('#opt-sound').checked = settings.sound; $('#opt-auto').checked = settings.auto; }
+      if (v && Array.isArray(v.items)) { saved = JSON.parse(JSON.stringify(v.items)); store.set('saved', saved); }
+      if (hh && Array.isArray(hh.items)) { history = JSON.parse(JSON.stringify(hh.items)); store.set('history', history); }
+      setSync('ok');
+      // Première connexion : on envoie ce qui existe déjà dans ce navigateur.
+      if (!s) flush('state');
+      if (!v && saved.length) flush('saved');
+      if (!hh && history.some((x) => !x.example)) flush('history');
+      if (view === 'preparer') renderPrep();
+      if (view === 'bilan') renderBilan();
+      if (run && !run.startedAt) { run = buildRun(seance); saveRun(); if (view === 'classe') { contentKey = ''; renderClasse(); } }
+    } catch (e) { clearTimeout(slow); setSync('error'); }
+  }
+})();
+</script>
+
+</body>
+</html>
