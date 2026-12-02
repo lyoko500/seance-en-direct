@@ -228,7 +228,10 @@ kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line
 .fw-body { font-size: clamp(1rem, 1.65vw, 1.55rem); line-height: 1.4; display: flex; flex-direction: column; gap: 0.45em; min-width: 0; overflow-wrap: anywhere; }
 .fw-body p, .fw-body h4 { margin: 0; }
 .fw-body h4 { font-size: 1.05em; }
-.fw-frame { border: 1px solid var(--line); border-radius: 10px; padding: 0.55em 0.8em; display: flex; flex-direction: column; gap: 0.4em; min-width: 0; }
+.fw-frame { border: 1px solid var(--line); border-radius: 10px; padding: 0.55em 0.8em; display: flow-root; min-width: 0; }
+.fw-frame > * + * { margin-top: 0.4em; }
+.fw-img.fw-float-left { float: left; margin: 0.15em 0.9em 0.4em 0; max-width: 55%; }
+.fw-img.fw-float-right { float: right; margin: 0.15em 0 0.4em 0.9em; max-width: 55%; }
 .fw-cols { display: grid; gap: 0.6em; align-items: start; }
 .fw-cols > .fw-frame { height: 100%; }
 .fw-shade { background: var(--sunk); }
@@ -247,6 +250,24 @@ kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line
 .fw-ans.cur { background: color-mix(in oklab, var(--good) 16%, transparent); }
 .fw-student .fw-ans, .fw-student .fw-ans.cur { color: transparent; background: color-mix(in oklab, var(--muted) 16%, transparent); box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--muted) 55%, transparent); user-select: none; cursor: default; }
 .fw-nores .fw-res { display: none; }
+.fw-ans.fw-ans-block { display: block; color: inherit; font-weight: inherit; border-radius: 10px; }
+.fw-masked .fw-ans-block:not(.on) { min-height: 3em; }
+.fw-masked .fw-ans-block:not(.on) > * { visibility: hidden; }
+.fw-ans-block.on.cur { background: transparent; outline: 2px solid color-mix(in oklab, var(--good) 45%, transparent); outline-offset: 4px; }
+.fw-part { display: flex; flex-direction: column; gap: 0.5em; }
+.fw-part + .fw-part { margin-top: 1em; }
+.fw-part-title { margin: 0; font-size: clamp(1rem, 1.5vw, 1.35rem); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.main-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.picker-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.picker-head h3 { margin: 0; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; font-size: 0.92rem; color: var(--muted); }
+.crumbs .linklike[disabled] { color: var(--fg); font-weight: 700; cursor: default; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 8px; }
+.tile { display: flex; gap: 10px; align-items: flex-start; text-align: left; font: 600 0.95rem/1.3 var(--f-text); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
+.tile:hover { border-color: var(--muted); }
+.tile small { display: block; margin-top: 2px; font-weight: 500; color: var(--muted); font-size: 0.8rem; }
+.tile-icon { color: var(--muted); font-size: 0.8rem; line-height: 1.6; }
+.tile.file { background: var(--sunk); }
 .fw-nores .fw-hasres { grid-template-columns: minmax(0, 1fr) !important; }
 .fw-img.fw-block { display: block; margin: 0.2em auto; }
 .fw-table.fw-plain td { border-color: transparent; }
@@ -335,6 +356,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   <!-- PRÉPARER -->
   <section id="view-preparer" class="view" aria-labelledby="tab-preparer">
     <div class="prep">
+      <div class="main-col">
+      <div class="panel" id="picker"></div>
       <div class="panel">
         <div class="seance-head">
           <label class="field"><span>Nom de la séance</span><input type="text" id="seance-name" autocomplete="off"></label>
@@ -348,8 +371,9 @@ tfoot td { font-weight: 700; border-bottom: 0; }
           <button class="btn" id="save-seance">Enregistrer</button>
           <button class="btn primary" id="launch">Lancer en classe →</button>
         </div>
-        <p class="hint">Une phase <b>Activité</b> affiche ses questions aux élèves. Une phase <b>Correction</b> liée à cette activité affiche ensuite vos réponses écrites, ou le fichier de correction que vous avez joint.</p>
+        <p class="hint">Choisissez une fiche ci-dessus : le déroulé se construit tout seul (mise en situation, activités, corrections, synthèse), avec les durées indiquées dans la fiche. Vous pouvez ensuite ajuster chaque phase. Une phase <b>Activité</b> affiche ses questions aux élèves. Une phase <b>Correction</b> liée à cette activité affiche ensuite vos réponses écrites, ou le fichier de correction que vous avez joint.</p>
         <p class="hint" id="launch-note" hidden>Lancer remplace la séance en cours dans la vue « En classe ».</p>
+      </div>
       </div>
       <div class="side">
         <div class="panel" id="gh-panel" hidden></div>
@@ -443,9 +467,9 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
   // Version de l'application : à changer à chaque modification publiée.
-  const APP_VERSION = '2026-12-02 21:16';
+  const APP_VERSION = '2026-12-02 21:38';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
-  const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction' };
+  const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction', fiche: 'Partie de fiche' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
   const isSource = (x) => x && (x.kind === 'activite' || x.kind === 'situation');
   const uid = () => Math.random().toString(36).slice(2, 9);
@@ -690,6 +714,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         const base = { name: p.name || 'Phase', color: p.color, planned: Math.round(p.min * 60), target: Math.round(p.min * 60), real: 0, kind: p.kind };
         if (p.kind === 'activite') { base.questions = p.questions.filter((q) => q.q.trim()).map((q) => ({ q: q.q })); if (p.corr === 'fiche' && p.fiche) base.fiche = p.fiche; }
         if (p.kind === 'situation') { base.text = p.text || ''; base.image = p.image || null; base.questions = BOX_TITLES.map((t) => ({ q: t })); }
+        if (p.kind === 'fiche') { base.fiche = p.fiche || ''; base.mode = p.mode || 'eleve'; base.parts = p.parts || []; }
         if (p.kind === 'correction') {
           const a = s.phases.find((x) => x.id === p.linkTo && isSource(x));
           if (!a) base.missing = true;
@@ -740,7 +765,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   function reveal(which) {
     if (!run || run.finished) return;
     const p = run.phases[run.i];
-    if (p.kind === 'correction' && p.corr === 'fiche') { ficheReveal(which); return; }
+    if ((p.kind === 'correction' && p.corr === 'fiche') || p.kind === 'fiche') { ficheReveal(which); return; }
     if (p.kind !== 'correction' || !p.open || p.corr !== 'texte') return;
     if (which === 'next') { const k = p.open.indexOf(false); if (k < 0) return; p.open[k] = true; }
     else if (which === 'all') p.open = p.open.map(() => true);
@@ -801,6 +826,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   const rerender = () => { saveSeance(); renderPhases(); renderBudget(); };
 
   function summaryFor(p) {
+    if (p.kind === 'fiche') return [h('b', { text: p.mode === 'correction' ? 'Correction pas à pas' : 'Questions, réponses en blanc' }), ` · ${(p.parts || []).join(' · ') || 'toute la fiche'}`];
     if (p.kind === 'activite') {
       const n = p.questions.filter((q) => q.q.trim()).length;
       const c = p.corr === 'fichier' ? (p.file ? `fichier « ${p.file.name} »` : 'fichier à importer')
@@ -975,6 +1001,14 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     return [h('label', { class: 'field' }, h('span', { text: 'Phase corrigée' }), sel), what ? h('p', { class: 'hint', text: what }) : null];
   }
 
+  function ficheBody(p) {
+    const sel = h('select', { id: 'fm-' + p.id, 'aria-label': 'Affichage de la fiche' },
+      h('option', { value: 'eleve', text: 'Questions, réponses en blanc (élèves)' }), h('option', { value: 'correction', text: 'Correction pas à pas' }));
+    sel.value = p.mode || 'eleve';
+    sel.addEventListener('change', () => { p.mode = sel.value; rerender(); });
+    return [h('p', { class: 'hint', text: p.fiche ? `Fiche : ${fileLabel(p.fiche)}` : 'Aucune fiche : choisissez une séance dans « Choisir la séance ».' }),
+      h('label', { class: 'field' }, h('span', { text: 'Affichage' }), sel)];
+  }
   function renderPhases() {
     const ol = $('#phases'); ol.replaceChildren();
     seance.phases.forEach((p, i) => {
@@ -1007,7 +1041,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       let detail = null;
       if (p.kind !== 'simple') {
         detail = h('details', { class: 'phase-detail', open: openDetails.has(p.id) }, h('summary', null, summaryFor(p)),
-          h('div', { class: 'detail-body' }, p.kind === 'activite' ? activityBody(p) : p.kind === 'situation' ? situationBody(p) : correctionBody(p)));
+          h('div', { class: 'detail-body' }, p.kind === 'fiche' ? ficheBody(p) : p.kind === 'activite' ? activityBody(p) : p.kind === 'situation' ? situationBody(p) : correctionBody(p)));
         detail.addEventListener('toggle', () => { if (detail.open) openDetails.add(p.id); else openDetails.delete(p.id); });
       }
       ol.append(h('li', { class: 'phase' }, main, detail));
@@ -1027,7 +1061,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   }
   function renderPrep() {
     $('#seance-name').value = seance.name; $('#slot').value = seance.slot || 55;
-    renderBudget(); renderPhases(); renderSaved();
+    renderBudget(); renderPhases(); renderSaved(); renderPicker();
     $('#launch-note').hidden = !(run && run.startedAt && !run.finished);
   }
   $('#seance-name').addEventListener('input', (e) => { seance.name = e.target.value; saveSeance(); });
@@ -1294,6 +1328,17 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         if (!n) return;
         const ph = kid(box, 'positionH'), pv = kid(box, 'positionV');
         const oh = kid(ph, 'posOffset'), ov = kid(pv, 'posOffset');
+        // Image flottante avec habillage (texte autour) : elle flotte à gauche ou à droite, le texte coule à côté.
+        const wrapped = kid(box, 'wrapSquare') || kid(box, 'wrapTight') || kid(box, 'wrapThrough');
+        if (box.localName === 'anchor' && n.localName === 'img' && (wrapped || kid(box, 'wrapTopAndBottom'))) {
+          n.classList.remove('fw-block');
+          if (wrapped) {
+            const x = oh ? emu(oh.textContent) : 0, w = emu(ext.getAttribute('cx')), col = ctx.colW / 15;
+            const al = kid(ph, 'align'), right = al ? /right|outside/.test(al.textContent) : x + w / 2 > col / 2;
+            n.classList.add(right ? 'fw-float-right' : 'fw-float-left');
+          } else n.classList.add('fw-block');
+          out.append(n); return;
+        }
         if (box.localName === 'anchor' && ctx.abs && oh && ov && /^(column|margin|character|insideMargin)$/.test(ph.getAttribute('relativeFrom'))
             && /^(paragraph|line)$/.test(pv.getAttribute('relativeFrom'))) {
           // Objet flottant (étiquette d'un schéma) : il garde sa place exacte par rapport au paragraphe.
@@ -1476,9 +1521,9 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       let title = '';
       const sp = kid(body, 'sectPr'), pg = kid(sp, 'pgSz'), mar = kid(sp, 'pgMar');
       const textW = (+att(pg, 'w') || 11906) - (+att(mar, 'left') || 1134) - (+att(mar, 'right') || 1134);
-      const start = (label, noAns) => {
+      const start = (label, noAns, min = 0) => {
         const el = mk('div', 'fw-body');
-        ctx = { sec: { label, el, groups: 0 }, group: 1, groupHasAns: false, noAns, colW: textW, abs: null };
+        ctx = { sec: { label, el, groups: 0, min }, group: 1, groupHasAns: false, noAns, colW: textW, abs: null };
         sections.push(ctx.sec);
       };
       if (firstHead !== 0) start(firstHead > 0 ? 'Présentation' : 'Toute la fiche', firstHead > 0);
@@ -1486,7 +1531,9 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         if (topHeading(b) && headingLevel(val(kid(b, 'pPr'), 'pStyle')) === splitLevel) {
           const t = paraText(b).replace(/\s+/g, ' ').trim();
           // Pas de réponses à masquer dans les parties d'auto-évaluation (compétences, quiz)
-          start(t.replace(/\s*\(\s*\d+\s*(?:[’'′]|min)\s*\)\s*$/i, '') || `Partie ${sections.length + 1}`, /comp[ée]tence|quiz/i.test(t));
+          // Durée indiquée dans le titre : « (15’) », « (35’ + prolongation 1h15) »…
+          const DUR = /\s*\(([^()]*?(\d+)\s*(?:[’'′]|min)[^()]*)\)\s*$/i, m = t.match(DUR);
+          start(t.replace(DUR, '') || `Partie ${sections.length + 1}`, /comp[ée]tence|quiz/i.test(t), m ? +m[2] : 0);
           return;
         }
         blocksTo([b], ctx.sec.el);
@@ -1510,40 +1557,63 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     zipLib.catch(() => (zipLib = null));
     return zipLib;
   }
-  const ficheCache = new Map(); // chemin → { when, model }
-  let fiche = null;             // fiche affichée : { key, model, sec, dv, tools }
+  const ficheCache = new Map(); // chemin → { when, model, runId }
+  let fiche = null;             // fiche affichée : { key, mode, model, sec, parts, dv, tools }
 
-  async function showFiche(path, dv, meta, key, mode = 'correction') {
-    const name = path.split('/').pop();
+  // Lit la fiche (dernière version synchronisée), en gardant en mémoire la version déjà convertie.
+  async function getFiche(path) {
+    const [JSZip, when] = await Promise.all([loadZip(), ghLastUpdate(path)]);
+    let hit = ficheCache.get(path);
+    if (!hit || !when || +hit.when !== +when) {
+      const blob = await ghFetchFile(path);
+      const model = await FicheWord.parse(await blob.arrayBuffer(), JSZip);
+      if (hit) hit.model.urls.forEach((u) => URL.revokeObjectURL(u));
+      hit = { when, model }; ficheCache.set(path, hit);
+    }
+    return hit;
+  }
+  function fileLabel(path) { return path.split('/').pop().normalize('NFC').replace(/\.docx$/i, '').replace(/_/g, ' '); }
+
+  // mode : 'eleve' (réponses en blanc) ou 'correction' (réponses dévoilées une à une, sans les ressources).
+  // parts : noms des parties de la fiche à afficher ensemble ; sans parts, des boutons permettent de passer d'une partie à l'autre.
+  async function showFiche(path, dv, meta, key, mode = 'correction', parts = null) {
+    const name = fileLabel(path);
     if (cloud.mode !== 'github') { dv.replaceChildren(h('p', { class: 'notice', text: `« ${name} » est dans votre dépôt GitHub : connectez ce navigateur à GitHub dans Préparer.` })); return; }
     try {
-      const [JSZip, when] = await Promise.all([loadZip(), ghLastUpdate(path)]);
-      let hit = ficheCache.get(path);
-      if (!hit || !when || +hit.when !== +when) {
-        const blob = await ghFetchFile(path);
-        if (key !== contentKey) return;
-        const model = await FicheWord.parse(await blob.arrayBuffer(), JSZip);
-        if (hit) hit.model.urls.forEach((u) => URL.revokeObjectURL(u));
-        hit = { when, model }; ficheCache.set(path, hit);
-      }
+      const hit = await getFiche(path);
       if (key !== contentKey) return;
       if (hit.runId !== run.id) { // nouvelle séance : toutes les réponses sont de nouveau masquées
         hit.runId = run.id; hit.model.sec = null;
-        hit.model.sections.forEach((x) => x.el.querySelectorAll('.fw-ans.on, .fw-ans.cur').forEach((e) => e.classList.remove('on', 'cur')));
+        hit.model.sections.forEach((x) => { x.el.querySelectorAll('.fw-ans.on, .fw-ans.cur').forEach((e) => e.classList.remove('on', 'cur')); if (x.block) x.block.classList.remove('on', 'cur'); });
       }
-      meta.textContent = when ? `${name} · version du ${dateFr(when)} à ${hhmm(when)}` : name;
-      if (!hit.model.sections.length) { dv.replaceChildren(h('p', { class: 'notice', text: `« ${name} » ne contient pas de texte à afficher.` })); return; }
-      fiche = { key, mode, model: hit.model, sec: hit.model.sec != null ? hit.model.sec : hit.model.start, dv, tools: h('div', { class: 'fw-tools' }) };
+      meta.textContent = hit.when ? `${name} · version du ${dateFr(hit.when)} à ${hhmm(hit.when)}` : name;
+      const secs = hit.model.sections;
+      if (!secs.length) { dv.replaceChildren(h('p', { class: 'notice', text: `« ${name} » ne contient pas de texte à afficher.` })); return; }
+      let chosen = null;
+      if (parts && parts.length) {
+        chosen = parts.map((l) => secs.find((s) => s.label === l)).filter(Boolean);
+        if (!chosen.length) { dv.replaceChildren(h('p', { class: 'notice', text: `Les parties prévues ne se retrouvent plus dans « ${name} » (titres modifiés ?). Rechoisissez la fiche dans Préparer.` })); return; }
+      }
+      fiche = { key, mode, model: hit.model, sec: hit.model.sec != null ? hit.model.sec : hit.model.start, parts: chosen, dv, tools: h('div', { class: 'fw-tools' }) };
       drawFiche();
     } catch (e) {
       if (key !== contentKey) return;
       dv.replaceChildren(h('p', { class: 'notice', text: e && e.status ? ghMessage(e) : `Impossible de lire « ${name} ». Vérifiez la connexion du poste, ou ouvrez la fiche dans Word et enregistrez-la de nouveau.` }));
     }
   }
-  const ficheShown = (s) => { const g = new Set(); s.el.querySelectorAll('.fw-ans.on').forEach((e) => g.add(e.dataset.g)); return g.size; };
+  const viewSecs = (f) => f.parts || [f.model.sections[f.sec]];
+  const BOXES_RE = /constats|probl[èe]me|mes id[ée]es|id[ée]es retenues/i;
+  // Encadré dont la réponse n'est pas en couleur : il se masque et se dévoile d'un bloc.
+  const wholeBox = (f, s) => !s.groups && BOXES_RE.test(s.label) && !!f.parts;
+  // Étapes de correction de la vue : chaque étape = les réponses d'une question.
+  function ficheSteps(f) {
+    const out = [];
+    viewSecs(f).forEach((s) => { if (s.block && wholeBox(f, s)) out.push([s.block]); for (let g = 1; g <= s.groups; g++) { const l = s.el.querySelectorAll(`.fw-ans[data-g="${g}"]`); if (l.length) out.push(l); } });
+    return out;
+  }
   function ficheTools() {
-    const f = fiche, s = f.model.sections[f.sec], shown = ficheShown(s), total = s.groups;
-    const nav = f.model.sections.length > 1 ? h('div', { class: 'fw-nav', role: 'group', 'aria-label': 'Parties de la fiche' },
+    const f = fiche, steps = ficheSteps(f), total = steps.length, shown = steps.filter((l) => l[0].classList.contains('on')).length;
+    const nav = !f.parts && f.model.sections.length > 1 ? h('div', { class: 'fw-nav', role: 'group', 'aria-label': 'Parties de la fiche' },
       f.model.sections.map((x, i) => h('button', { type: 'button', 'aria-pressed': String(i === f.sec), onclick: () => { f.sec = f.model.sec = i; drawFiche(); } },
         x.label, x.groups ? h('span', { class: 'n', text: String(x.groups) }) : null))) : null;
     const step = f.mode === 'eleve' ? null : total ? h('div', { class: 'fw-step' },
@@ -1551,38 +1621,147 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       h('button', { class: 'btn small primary', text: 'Réponse suivante', 'aria-keyshortcuts': 'R', disabled: shown === total, onclick: () => ficheReveal('next') }),
       h('button', { class: 'btn small', text: 'Tout afficher', disabled: shown === total, onclick: () => ficheReveal('all') }),
       h('button', { class: 'btn small ghost', text: 'Tout masquer', disabled: shown === 0, onclick: () => ficheReveal('none') }))
-      : h('p', { class: 'hint', text: 'Rien à masquer dans cette partie : elle s’affiche telle quelle.' });
+      : h('p', { class: 'hint', text: 'Rien à masquer ici : la correction s’affiche telle quelle.' });
     f.tools.replaceChildren(...[nav, step].filter(Boolean));
+    f.tools.hidden = !f.tools.childNodes.length;
     const cur = nav && nav.querySelector('[aria-pressed="true"]');
     if (cur) requestAnimationFrame(() => { nav.scrollLeft = cur.offsetLeft - nav.clientWidth / 2 + cur.offsetWidth / 2; });
   }
   function drawFiche() {
-    const f = fiche, s = f.model.sections[f.sec];
-    if (!s.wired) {
-      s.wired = true;
-      s.el.addEventListener('click', (e) => { const a = e.target.closest('.fw-ans'); if (a && fiche && fiche.mode !== 'eleve') ficheReveal(a.dataset.g); });
-    }
-    // Correction : sans la colonne « Ressources ». Activité : la fiche entière, réponses toujours cachées.
-    const body = h('div', { class: f.mode === 'eleve' ? 'fw-student' : 'fw-masked fw-nores' }, s.el);
+    const f = fiche, secs = viewSecs(f);
+    secs.forEach((s) => {
+      if (s.wired) return; s.wired = true;
+      s.el.addEventListener('click', (e) => { const a = e.target.closest('.fw-ans'); if (a && fiche && fiche.mode !== 'eleve') ficheReveal(a); });
+    });
+    // Correction : sans la colonne « Ressources ». Élèves : la fiche entière, réponses en blanc.
+    const content = (s) => {
+      if (!wholeBox(f, s)) return s.el;
+      if (f.mode === 'eleve') return h('div', { class: 'fw-frame' }, h('div', { class: 'box-lines' })); // les élèves écrivent : encadré vide
+      if (!s.block) s.block = h('div', { class: 'fw-ans fw-ans-block', title: 'Cliquer pour afficher ou masquer' });
+      s.block.replaceChildren(s.el); return s.block;
+    };
+    const body = h('div', { class: f.mode === 'eleve' ? 'fw-student' : 'fw-masked fw-nores' },
+      secs.length > 1 ? secs.map((s) => h('section', { class: 'fw-part' }, h('h4', { class: 'fw-part-title', text: s.label }), content(s))) : content(secs[0]));
     ficheTools();
     f.dv.replaceChildren(f.tools, body);
     const box = $('#content'); if (box) box.scrollTop = 0;
   }
   function ficheReveal(which) {
     const f = fiche; if (!f || f.key !== contentKey || f.mode === 'eleve') return;
-    const s = f.model.sections[f.sec]; if (!s.groups) return;
-    const spans = (g) => s.el.querySelectorAll(`.fw-ans[data-g="${g}"]`);
-    s.el.querySelectorAll('.fw-ans.cur').forEach((e) => e.classList.remove('cur'));
-    if (which === 'all' || which === 'none') s.el.querySelectorAll('.fw-ans').forEach((e) => e.classList.toggle('on', which === 'all'));
+    const steps = ficheSteps(f); if (!steps.length) return;
+    steps.forEach((l) => l.forEach((e) => e.classList.remove('cur')));
+    if (which === 'all' || which === 'none') steps.forEach((l) => l.forEach((e) => e.classList.toggle('on', which === 'all')));
     else {
-      let g = which;
-      if (which === 'next') { g = null; for (let k = 1; k <= s.groups; k++) if (spans(k).length && !spans(k)[0].classList.contains('on')) { g = k; break; } }
-      if (g == null) return;
-      const list = spans(g), show = !list[0].classList.contains('on');
+      const list = which === 'next' ? steps.find((l) => !l[0].classList.contains('on')) : steps.find((l) => Array.prototype.includes.call(l, which));
+      if (!list) return;
+      const show = !list[0].classList.contains('on');
       list.forEach((e) => { e.classList.toggle('on', show); if (show) e.classList.add('cur'); });
       if (show && list[0].scrollIntoView) list[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
     ficheTools();
+  }
+
+  // ——— Séance construite à partir d'une fiche ———
+  // La fiche suit le gabarit : Situation déclenchante, 3 encadrés, Activités (niveaux…), Ma synthèse, avec leur durée « (15’) ».
+  function planFromFiche(path, model) {
+    const secs = model.sections;
+    const is = (re) => secs.filter((s) => re.test(s.label));
+    const situ = is(/situation d[ée]clenchante|mise en situation/i);
+    const boxes = is(/constats|probl[èe]me|mes id[ée]es|id[ée]es retenues/i);
+    const acts = is(/^activit/i);
+    const synth = is(/synth[èe]se|je retiens|bilan/i);
+    const phases = []; let c = 0;
+    const add = (name, min, mode, parts, color) => { const p = normPhase({ id: uid(), name, min: Math.max(1, Math.round(min)), color: color || COLORS[c++ % COLORS.length], kind: 'fiche', fiche: path, mode, parts: parts.map((s) => s.label) }); phases.push(p); return p; };
+    const sum = (list, d) => list.reduce((a, s) => a + (s.min || 0), 0) || d;
+    if (situ.length || boxes.length) {
+      const fill = boxes.filter((s) => !/retenues/i.test(s.label));
+      const p = add('Mise en situation', sum(situ, 2) + 5, 'eleve', [...situ, ...fill]);
+      if (boxes.length) add('Correction des encadrés', Math.max(3, sum(boxes, 10) - 5), 'correction', boxes, p.color);
+    }
+    acts.forEach((s) => {
+      const T = s.min || 15, corr = Math.max(3, Math.round(T / 3));
+      const short = s.label.replace(/^activit[ée]s?\s*/i, '').replace(/^\((.*)\)$/, '$1');
+      const p = add(short ? `Activité · ${short}` : 'Activité', T - corr, 'eleve', [s]);
+      add(short ? `Correction · ${short}` : 'Correction', corr, 'correction', [s], p.color);
+    });
+    synth.forEach((s) => add(s.label, s.min || 5, 'correction', [s]));
+    if (!acts.length && !situ.length) { // fiche sans le gabarit : toute la fiche, puis sa correction
+      const all = secs.filter((s) => !/pr[ée]sentation|quiz|comp[ée]tence/i.test(s.label));
+      const list = all.length ? all : secs;
+      const evalu = /valuation/i.test(path);
+      const p = add(evalu ? 'Évaluation' : 'Activité', evalu ? 40 : 25, 'eleve', list);
+      add(evalu ? 'Correction de l’évaluation' : 'Correction', evalu ? 15 : 10, 'correction', list, p.color);
+    }
+    const folders = path.split('/').slice(1, -1).map((x) => x.normalize('NFC'));
+    const level = (folders[0] || '').replace(/^(\d)\s*[èe]me$/i, '$1e');
+    const name = [level, (folders[1] || '').replace(/^(S\d+)\s*-\s*/, '$1 · '), folders.slice(2).join(' · ')].filter(Boolean).join(' · ') || fileLabel(path);
+    return { name, slot: phases.reduce((a, p) => a + p.min, 0), fiche: path, phases };
+  }
+
+  // ——— Choix de la fiche : dossiers par niveau, puis séquence, puis activité ———
+  let pickPath = store.get('pickPath', []);
+  const numSort = (a, b) => a.localeCompare(b, 'fr', { numeric: true });
+  const levelSort = (a, b) => (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0) || numSort(a, b); // 6e, 5e, 4e, 3e
+  function fichesTree(list) {
+    const root = { dirs: new Map(), files: [] };
+    list.forEach((path) => {
+      const parts = path.split('/').slice(1); let n = root;
+      parts.slice(0, -1).forEach((d) => { if (!n.dirs.has(d)) n.dirs.set(d, { dirs: new Map(), files: [] }); n = n.dirs.get(d); });
+      n.files.push(path);
+    });
+    return root;
+  }
+  const dirLabel = (d) => d.normalize('NFC').replace(/^(\d)\s*[èe]me$/i, '$1e');
+  const countFiles = (n) => n.files.length + [...n.dirs.values()].reduce((a, d) => a + countFiles(d), 0);
+  async function loadFiches(force) {
+    if (!fichesCache || force) fichesCache = await ghListFiches();
+    return fichesCache;
+  }
+  async function renderPicker(force) {
+    const box = $('#picker');
+    const head = h('div', { class: 'picker-head' }, h('h3', { text: 'Choisir la séance' }),
+      cloud.mode === 'github' ? h('button', { class: 'btn small ghost', text: 'Actualiser', onclick: () => renderPicker(true) }) : null);
+    if (cloud.mode !== 'github') {
+      box.replaceChildren(head, h('p', { class: 'hint', text: 'Connectez ce navigateur à GitHub (bloc « Synchronisation GitHub ») pour retrouver ici vos fiches corrigées, rangées par niveau et par séquence.' }));
+      return;
+    }
+    if (!fichesCache || force) box.replaceChildren(head, h('p', { class: 'hint', text: 'Chargement de vos fiches…' }));
+    let list;
+    try { list = await loadFiches(force); } catch (e) { box.replaceChildren(head, h('p', { class: 'notice', text: ghMessage(e) })); return; }
+    if (!list.length) { box.replaceChildren(head, h('p', { class: 'hint', text: 'Aucune fiche synchronisée pour l’instant. La synchronisation se fait depuis votre Mac, toutes les 2 minutes.' })); return; }
+    const root = fichesTree(list);
+    let node = root; const valid = [];
+    for (const d of pickPath) { if (!node.dirs.has(d)) break; node = node.dirs.get(d); valid.push(d); }
+    if (valid.length !== pickPath.length) { pickPath = valid; store.set('pickPath', pickPath); }
+    const goTo = (path) => { pickPath = path; store.set('pickPath', pickPath); renderPicker(); };
+    const crumbs = h('div', { class: 'crumbs' },
+      h('button', { class: 'linklike', text: 'Toutes les fiches', disabled: !pickPath.length, onclick: () => goTo([]) }),
+      pickPath.flatMap((d, k) => [h('span', { 'aria-hidden': 'true', text: '›' }),
+        h('button', { class: 'linklike', text: dirLabel(d), disabled: k === pickPath.length - 1, onclick: () => goTo(pickPath.slice(0, k + 1)) })]));
+    const dirs = [...node.dirs.entries()].sort(([a], [b]) => (pickPath.length ? numSort(a, b) : levelSort(a, b)));
+    const tiles = h('div', { class: 'tiles' },
+      dirs.map(([d, n]) => {
+        const nb = countFiles(n), only = !n.dirs.size && n.files.length === 1 ? n.files[0] : null;
+        return h('button', { class: 'tile', onclick: () => (only ? useFiche(only) : goTo([...pickPath, d])) },
+          h('span', { class: 'tile-icon', 'aria-hidden': 'true', text: only ? '▶' : '▸' }),
+          h('span', null, dirLabel(d), h('small', { text: only ? 'Préparer cette séance' : `${nb} fiche${nb > 1 ? 's' : ''}` })));
+      }),
+      node.files.sort(numSort).map((f) => h('button', { class: 'tile file', onclick: () => useFiche(f) },
+        h('span', { class: 'tile-icon', 'aria-hidden': 'true', text: '▶' }),
+        h('span', null, fileLabel(f), h('small', { text: 'Préparer cette séance' })))));
+    box.replaceChildren(...[head, crumbs, tiles,
+      seance.fiche ? h('p', { class: 'hint', text: `Séance actuelle : ${fileLabel(seance.fiche)}` }) : null].filter(Boolean));
+  }
+  async function useFiche(path) {
+    toast('Préparation de la séance…');
+    try {
+      const hit = await getFiche(path);
+      const plan = planFromFiche(path, hit.model);
+      if (!plan.phases.length) { toast('Cette fiche n’a pas de partie reconnue'); return; }
+      seance = plan; saveSeance(); renderPrep();
+      toast(`Séance prête : ${plan.phases.length} phases, ${plan.slot} min`);
+      const el = $('#phases'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    } catch (e) { toast(e && e.status ? ghMessage(e) : 'Impossible de lire cette fiche'); }
   }
 
   let contentKey = '';
@@ -1599,6 +1778,11 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         h('div', { class: 'sub', text: 'Complétez les 3 encadrés au crayon à papier' }),
         h('div', { class: 'boxes' }, p.questions.map((q) => h('div', { class: 'box' }, h('b', { text: q.q }), h('div', { class: 'box-lines' }))))];
       if (imgBox) setTimeout(() => showFile(p.image, imgBox, key, 'L’image'));
+    } else if (!run.finished && p.kind === 'fiche' && p.fiche) {
+      const meta = h('span', { class: 'muted' });
+      const dv = h('div', { class: 'docx-view' }, h('p', { class: 'notice', text: 'Chargement de la fiche…' }));
+      nodes = [h('div', { class: 'content-bar' }, h('h3', { text: p.name }), meta), dv];
+      setTimeout(() => showFiche(p.fiche, dv, meta, key, p.mode, p.parts));
     } else if (!run.finished && p.kind === 'activite' && p.fiche) {
       // Activité : les questions de la fiche corrigée, réponses cachées (comme la fiche élève)
       const meta = h('span', { class: 'muted' });

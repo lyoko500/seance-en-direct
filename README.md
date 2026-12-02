@@ -35,6 +35,18 @@ Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Prépare
 - Les postes suivants les récupèrent.
 - Le voyant en haut de la page indique « Enregistré dans GitHub ».
 
+## Choisir la séance (le plus simple)
+
+1. Dans **Préparer**, bloc **Choisir la séance**, ouvrez les dossiers : niveau (6e, 5e, 4e, 3e) › séquence › activité.
+2. Cliquez sur l'activité. Le déroulé se construit tout seul à partir de la fiche corrigée :
+   - **Mise en situation** : la situation déclenchante (texte et image) et les 3 encadrés vides à compléter au crayon ;
+   - **Correction des encadrés** : les réponses dévoilées une à une ;
+   - pour chaque partie **Activités (niveaux…)** : une phase *Activité* (questions, réponses en blanc, avec les ressources) puis une phase *Correction* (réponses dévoilées une à une, sans les ressources) ;
+   - **Ma synthèse**, à compléter avec la classe.
+3. Les durées viennent des titres de la fiche, par exemple « (15’) ». Pour une partie Activités, environ un tiers du temps est réservé à la correction. Ajustez si besoin, puis cliquez sur **Lancer en classe →**.
+
+Une fiche qui ne suit pas le gabarit donne deux phases : la fiche entière à compléter, puis sa correction.
+
 ## Au quotidien
 
 - Les modifications sont envoyées à GitHub environ 4 secondes après la dernière frappe, et aussi quand vous changez d'onglet.
