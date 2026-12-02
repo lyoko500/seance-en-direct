@@ -48,7 +48,11 @@ Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Prépare
 Sur le Mac de l'enseignant, un petit service copie toutes les 2 minutes, dans le dossier `fiches/` du dépôt privé, les `.docx` de OneDrive dont le nom contient « corrigé » ou « correction ». Il ne copie que les fiches modifiées.
 
 - Dans **Préparer**, pour une activité, choisissez **Fiche Word corrigée (mise à jour automatique)**, puis la fiche dans la liste.
-- En classe, la correction affiche la dernière version synchronisée, avec sa date.
+- En classe, la correction affiche la dernière version synchronisée, avec sa date. La fiche n'est pas montrée comme une page Word ou PDF : son contenu est intégré à l'application.
+  - **Parties** : un bouton par titre de la fiche (Situation déclenchante, Mes constats, Activités, Ma synthèse…). L'application s'ouvre sur la première partie « Activités ».
+  - **Réponses** : le texte écrit en couleur dans la correction (vert, rouge, bleu…) est repéré automatiquement et masqué. **Réponse suivante** (ou la touche R) les dévoile une à une. Un clic sur une réponse l'affiche ou la masque.
+  - **Tableaux, images et schémas** sont repris. Les zones de texte posées sur une image (étiquettes d'un schéma) gardent leur place.
+  - Limites : les images au format EMF/WMF, les graphiques et les SmartArt ne s'affichent pas (un message le signale). Pour qu'une réponse soit masquée, écrivez-la dans une couleur différente du reste de la fiche.
 - Le service a besoin que le Mac soit allumé et OneDrive synchronisé. Son journal se trouve dans `~/Library/Logs/seance-en-direct-sync.log`.
 - Pour l'arrêter : `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/fr.seance-en-direct.sync-corriges.plist`
 

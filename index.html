@@ -215,9 +215,49 @@ kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line
 .box .answer { margin-top: 0; }
 .box .reveal { margin-top: 0; align-self: flex-start; font-size: 0.8em; }
 .qedit .qa > b { font-size: 0.9rem; }
-.docx-view { min-width: 0; overflow-x: hidden; }
-.docx-view .docx-wrapper { background: var(--sunk) !important; padding: 12px !important; border-radius: 8px; }
-.docx-view .docx-wrapper > section.docx { margin-bottom: 12px !important; box-shadow: 0 1px 4px rgb(0 0 0 / 0.18) !important; }
+.docx-view { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+/* Fiche Word intégrée */
+.fw-tools { display: flex; flex-direction: column; gap: 10px; position: sticky; top: calc(-1 * clamp(14px, 2.2vw, 28px)); z-index: 2; background: var(--surface); padding-block: 4px 10px; border-bottom: 1px solid var(--line); }
+.fw-nav { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.fw-nav button { flex: 0 0 auto; white-space: nowrap; font: 600 0.85rem var(--f-text); color: var(--muted); background: transparent; border: 1.5px solid var(--line); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.fw-nav button:hover { color: var(--fg); border-color: var(--muted); }
+.fw-nav button[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); background: var(--sunk); }
+.fw-nav button .n { font-family: var(--f-num); font-weight: 700; margin-left: 4px; opacity: 0.7; }
+.fw-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fw-step .count { font-family: var(--f-num); font-weight: 700; color: var(--muted); margin-right: auto; }
+.fw-body { font-size: clamp(1rem, 1.65vw, 1.55rem); line-height: 1.4; display: flex; flex-direction: column; gap: 0.45em; min-width: 0; overflow-wrap: anywhere; }
+.fw-body p, .fw-body h4 { margin: 0; }
+.fw-body h4 { font-size: 1.05em; }
+.fw-frame { border: 1px solid var(--line); border-radius: 10px; padding: 0.55em 0.8em; display: flex; flex-direction: column; gap: 0.4em; min-width: 0; }
+.fw-cols { display: grid; gap: 0.6em; align-items: start; }
+.fw-cols > .fw-frame { height: 100%; }
+.fw-shade { background: var(--sunk); }
+.fw-scroll { overflow-x: auto; max-width: 100%; }
+.fw-table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
+.fw-table td { border: 1px solid var(--line); padding: 0.3em 0.5em; vertical-align: top; }
+.fw-table td > * + * { margin-top: 0.3em; }
+.fw-img { display: inline-block; max-width: 100%; height: auto; vertical-align: middle; background: #fff; border-radius: 4px; }
+.fw-shape { display: inline-flex; flex-direction: column; gap: 0.25em; border: 1.5px solid var(--line); border-radius: 8px; padding: 0.35em 0.6em; margin: 0.15em; vertical-align: middle; max-width: 100%; }
+.fw-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4em; padding: 0.3em; border: 1px dashed var(--line); border-radius: 8px; }
+.fw-note { color: var(--muted); font-style: italic; font-size: 0.85em; }
+.fw-mark { color: var(--muted); font-weight: 700; }
+.fw-link { color: var(--accent, inherit); text-decoration: underline; }
+.fw-ans { color: var(--good); font-weight: 600; border-radius: 4px; cursor: pointer; transition: background-color 0.3s; }
+.fw-masked .fw-ans:not(.on) { color: transparent; background: color-mix(in oklab, var(--muted) 16%, transparent); box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--muted) 55%, transparent); user-select: none; }
+.fw-ans.cur { background: color-mix(in oklab, var(--good) 16%, transparent); }
+.fw-img.fw-block { display: block; margin: 0.2em auto; }
+.fw-table.fw-plain td { border-color: transparent; }
+@media (max-width: 700px) { .fw-cols { grid-template-columns: minmax(0, 1fr) !important; } }
+.fw-stagewrap { container-type: inline-size; width: 100%; }
+.fw-stage { position: relative; max-width: none; background: #fff; color: #1b1b1b; --good: #15803d; --surface: #fff; --line: #9aa0a6; --muted: #5f6368; border-radius: 8px; padding: 0.2em; }
+.fw-stage .fw-img { max-width: none; }
+.fw-abs { position: absolute; display: flex; }
+.fw-abs > * { flex: 1 1 auto; margin: 0; }
+.fw-abs > .fw-img { width: 100% !important; }
+.fw-abs .fw-shape { display: flex; background: var(--surface); }
+.fw-shape.fw-noline { border-color: transparent; }
+.fw-abs .fw-shape.fw-nofill { background: rgb(255 255 255 / 0.82); }
+.fw-abs .fw-shape { padding: 0.15em 0.35em; line-height: 1.2; overflow-wrap: normal; }
 .linkfield .file-row select { flex: 1 1 14rem; }
 .answer { margin-top: 8px; padding: 10px 14px; border-radius: 8px; background: color-mix(in oklab, var(--good) 13%, var(--surface)); white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
 .answer b { display: block; font-size: 0.55em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--good); }
@@ -248,6 +288,10 @@ tfoot td { font-weight: 700; border-bottom: 0; }
 .cmp-bar i { display: block; height: 100%; background: var(--c); border-radius: 2px; }
 .insight { padding: 12px 14px; border-radius: 8px; background: var(--sunk); font-size: 0.95rem; }
 .empty { text-align: center; padding: 32px 16px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.appver { font-size: 0.78rem; color: var(--muted); text-align: center; font-family: var(--f-num); }
+.update-bar { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 30;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 32px);
+  background: var(--surface); color: var(--fg); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 10px 8px 14px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.18); font-size: 0.92rem; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-weight: 600; z-index: 20; }
 
 @media (max-width: 700px) {
@@ -368,6 +412,11 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       </div>
     </div>
   </section>
+  <footer class="appver" id="appver"></footer>
+</div>
+<div class="update-bar" id="update-bar" role="status" hidden>
+  <span>Une nouvelle version de l’application est en ligne.</span>
+  <button class="btn small primary" id="update-now" type="button">Mettre à jour</button>
 </div>
 <div class="toast" id="toast" hidden></div>
 
@@ -390,6 +439,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     get(k, d) { try { const v = localStorage.getItem('chrono:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
+  // Version de l'application : à changer à chaque modification publiée.
+  const APP_VERSION = '2026-12-02 21:06';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
@@ -685,7 +736,9 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   }
   function reveal(which) {
     if (!run || run.finished) return;
-    const p = run.phases[run.i]; if (p.kind !== 'correction' || !p.open || p.corr !== 'texte') return;
+    const p = run.phases[run.i];
+    if (p.kind === 'correction' && p.corr === 'fiche') { ficheReveal(which); return; }
+    if (p.kind !== 'correction' || !p.open || p.corr !== 'texte') return;
     if (which === 'next') { const k = p.open.indexOf(false); if (k < 0) return; p.open[k] = true; }
     else if (which === 'all') p.open = p.open.map(() => true);
     else if (which === 'none') p.open = p.open.map(() => false);
@@ -914,7 +967,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     sel.addEventListener('change', () => { p.linkTo = sel.value || null; rerender(); });
     const a = acts.find((x) => x.id === p.linkTo);
     const what = !a ? '' : a.kind === 'situation' ? 'Affichera les 3 encadrés avec vos réponses, un par un ou tous d’un coup.'
-      : a.corr === 'fiche' ? (a.fiche ? `Affichera la dernière version de « ${a.fiche.split('/').pop()} ».` : 'L’activité doit avoir une fiche Word choisie.') : a.corr === 'fichier' ? (a.file ? `Affichera le fichier « ${a.file.name} ».` : 'L’activité doit avoir un fichier importé.')
+      : a.corr === 'fiche' ? (a.fiche ? `Affichera le contenu de « ${a.fiche.split('/').pop()} » dans la page (texte, tableaux, images, schémas), réponses masquées puis dévoilées une à une.` : 'L’activité doit avoir une fiche Word choisie.') : a.corr === 'fichier' ? (a.file ? `Affichera le fichier « ${a.file.name} ».` : 'L’activité doit avoir un fichier importé.')
       : a.corr === 'lien' ? (isHttps(a.link) ? 'Affichera un bouton pour ouvrir le corrigé OneDrive.' : 'L’activité doit avoir un lien OneDrive.') : `Affichera les ${plural(a.questions.length, 'question')} et vos réponses, une par une ou toutes d’un coup.`;
     return [h('label', { class: 'field' }, h('span', { text: 'Phase corrigée' }), sel), what ? h('p', { class: 'hint', text: what }) : null];
   }
@@ -1004,8 +1057,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   const SRI = {
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js': 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2',
     'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js': 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e',
-    'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js': 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG',
-    'https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js': 'sha384-Fw+ZM2MtvxCe867uRzZY5GtGP+gs0NLvrlJS768RZWuKhOHMN4Fln3i3gMt1NSyQ'
+    'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js': 'sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG'
   };
   const loadScript = (src) => new Promise((res, rej) => {
     if (!SRI[src]) { rej(new Error('Bibliothèque non vérifiée : ' + src)); return; }
@@ -1054,40 +1106,475 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       if (key === contentKey) box.replaceChildren(h('p', { class: 'notice', text: 'Impossible d’afficher ce PDF ici. Essayez de l’enregistrer en image (capture ou export PNG) puis de le joindre.' }));
     }
   }
-  let docxLib = null;
-  function loadDocxLib() {
-    if (!docxLib) docxLib = loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js')
-      .then(() => loadScript('https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js'))
-      .then(() => window.docx);
-    docxLib.catch(() => (docxLib = null));
-    return docxLib;
+  /* FICHE-WORD:START — Fiche Word corrigée (.docx) convertie en contenu de l'application.
+     Le texte, les tableaux, les images et les zones de texte des schémas sont repris dans la page.
+     Les réponses (le texte en couleur de la correction) sont masquées puis dévoilées une à une. */
+  const FicheWord = (() => {
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const SYM = { FE: '☒', FD: '☒', '78': '☒', A8: '☐', '6F': '☐', '71': '☐', FC: '✓', FB: '✗', E0: '→', E8: '➔', D8: '➢', A7: '▪', B7: '•', '6C': '●', F0: '⇨', '9F': '•', '4A': '☺' };
+    const IMG = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', svg: 'image/svg+xml', webp: 'image/webp' };
+    const EM = 14.7; // un em de la page = 11 pt de Word : les images gardent leur taille par rapport au texte
+    const kids = (e, n) => (e ? Array.from(e.children).filter((c) => !n || c.localName === n) : []);
+    const kid = (e, n) => (e ? Array.from(e.children).find((c) => c.localName === n) || null : null);
+    const all = (e, n) => Array.from(e.getElementsByTagNameNS('*', n));
+    const att = (e, n) => (e ? e.getAttributeNS(W, n) || e.getAttribute('w:' + n) || '' : '');
+    const val = (e, n) => att(kid(e, n), 'val');
+    const on = (e, n) => { const k = kid(e, n); return !!k && !/^(0|false|off|none)$/i.test(att(k, 'val')); };
+    const up = (e, n) => { for (let x = e.parentElement; x; x = x.parentElement) if (x.localName === n) return x; return null; };
+    const mk = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const xml = async (zip, path) => { const f = zip.file(path); return f ? new DOMParser().parseFromString(await f.async('string'), 'application/xml') : null; };
+    const neutral = (c) => { // noir, blanc, gris (même légèrement teinté)
+      if (!/^[0-9A-F]{6}$/.test(c)) return true;
+      const v = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16));
+      return Math.max(...v) - Math.min(...v) < 24;
+    };
+    const runColor = (r) => (att(kid(kid(r, 'rPr'), 'color'), 'val') || '').toUpperCase();
+    const isQuestion = (t) => /^[\s☐☒✓•▪●\-–]*(N\d+\s*[a-z]\b|N\d+[a-z]|\d+\s*[.)]\s|Q\s?\d+\b|Question\b|Exercice\b)/i.test(t);
+    const runText = (r) => kids(r).map((c) => (c.localName === 't' ? c.textContent : c.localName === 'tab' ? ' ' : '')).join('');
+    const paraText = (p) => all(p, 'r').filter((r) => up(r, 'p') === p).map(runText).join('');
+
+    // Les runs d'un lien (champ HYPERLINK ou style « Lien hypertexte ») ne sont jamais des réponses.
+    function linkRuns(root) {
+      const set = new Set(); let link = false;
+      for (const r of all(root, 'r')) {
+        for (const c of kids(r)) {
+          if (c.localName === 'instrText' && /HYPERLINK/.test(c.textContent)) link = true;
+          if (c.localName === 'fldChar' && att(c, 'fldCharType') === 'end') link = false;
+        }
+        const st = val(kid(r, 'rPr'), 'rStyle');
+        if (link || (r.parentElement && r.parentElement.localName === 'hyperlink') || /lien|hyperlink/i.test(st)) set.add(r);
+      }
+      return set;
+    }
+
+    // Couleur(s) des réponses : la couleur la plus employée pour du vrai texte, hors en-tête, liens et titres.
+    // Une couleur qui sert surtout à écrire les questions (« N1a — … ») est une couleur de titres, pas de réponses.
+    function answerColors(blocks, links, headingP) {
+      const stats = new Map();
+      for (const b of blocks) for (const r of all(b, 'r')) {
+        const c = runColor(r); if (neutral(c) || links.has(r)) continue;
+        const p = up(r, 'p'); if (!p || headingP(p)) continue;
+        const t = runText(r).trim(); if (!t) continue;
+        const s = stats.get(c) || { chars: 0, runs: 0, paras: new Set(), qparas: new Set() };
+        if (isQuestion(paraText(p))) s.qparas.add(p); else { s.chars += t.length; s.runs += 1; s.paras.add(p); }
+        stats.set(c, s);
+      }
+      const cands = [...stats].filter(([, s]) => s.chars >= 30 && s.chars / s.runs >= 4
+        && !(s.qparas.size >= 2 && s.qparas.size >= 0.2 * (s.qparas.size + s.paras.size)))
+        .sort((a, b) => b[1].chars - a[1].chars);
+      if (!cands.length) return new Set();
+      const top = cands[0][1].chars;
+      return new Set(cands.filter(([, s]) => s.chars >= top * 0.12).map(([c]) => c));
+    }
+
+    async function parse(buffer, JSZip) {
+      const zip = await JSZip.loadAsync(buffer);
+      const doc = await xml(zip, 'word/document.xml'); if (!doc) throw new Error('docx');
+      const body = all(doc, 'body')[0];
+      const urls = [];
+
+      // Styles (titres) et numérotation des listes
+      const styleName = new Map();
+      const sx = await xml(zip, 'word/styles.xml');
+      if (sx) for (const s of all(sx, 'style')) styleName.set(att(s, 'styleId'), val(s, 'name'));
+      const headingLevel = (id) => {
+        if (!id) return -1;
+        const n = (styleName.get(id) || id).toLowerCase();
+        if (/^(title|titre)$/.test(n)) return 0;
+        const m = n.match(/^(?:heading|titre)\s*(\d)$/); return m ? +m[1] : -1;
+      };
+      const numFmt = new Map();
+      const nx = await xml(zip, 'word/numbering.xml');
+      if (nx) {
+        const abs = new Map(all(nx, 'abstractNum').map((a) => [att(a, 'abstractNumId'), a]));
+        for (const n of all(nx, 'num')) {
+          const a = abs.get(val(n, 'abstractNumId')); if (!a) continue;
+          numFmt.set(att(n, 'numId'), new Map(kids(a, 'lvl').map((l) => [att(l, 'ilvl'), { fmt: val(l, 'numFmt'), text: val(l, 'lvlText') }])));
+        }
+      }
+
+      // Liens et images
+      const rels = new Map();
+      const rx = await xml(zip, 'word/_rels/document.xml.rels');
+      if (rx) for (const r of all(rx, 'Relationship')) rels.set(r.getAttribute('Id'), { type: r.getAttribute('Type') || '', target: r.getAttribute('Target') || '', ext: r.getAttribute('TargetMode') === 'External' });
+      const media = new Map();
+      for (const [id, r] of rels) {
+        if (!/\/image$/.test(r.type) || r.ext) continue;
+        const path = r.target.startsWith('/') ? r.target.slice(1) : 'word/' + r.target.replace(/^\.\//, '');
+        const ext = (path.split('.').pop() || '').toLowerCase();
+        const f = zip.file(path); if (!f) continue;
+        if (!IMG[ext]) { media.set(id, { bad: ext || '?' }); continue; }
+        const url = URL.createObjectURL(new Blob([await f.async('arraybuffer')], { type: IMG[ext] }));
+        urls.push(url); media.set(id, { url });
+      }
+
+      const blocks = kids(body).filter((e) => e.localName !== 'sectPr');
+      const topHeading = (e) => e.localName === 'p' && headingLevel(val(kid(e, 'pPr'), 'pStyle')) >= 0;
+      const levels = blocks.filter(topHeading).map((e) => headingLevel(val(kid(e, 'pPr'), 'pStyle')));
+      const splitLevel = levels.length ? Math.min(...levels) : -1;
+      const firstHead = blocks.findIndex(topHeading);
+      const links = linkRuns(body);
+      const isHeadingP = (p) => headingLevel(val(kid(p, 'pPr'), 'pStyle')) >= 0;
+      const answer = answerColors(firstHead > 0 ? blocks.slice(firstHead) : blocks, links, isHeadingP);
+
+      let ctx = null;
+      const counters = new Map();
+
+      function isAnswerRun(r) { return !ctx.noAns && answer.has(runColor(r)) && !links.has(r) && runText(r).trim() !== ''; }
+
+      function styleRun(span, rp) {
+        if (!rp) return;
+        if (on(rp, 'b')) span.style.fontWeight = '700';
+        if (on(rp, 'i')) span.style.fontStyle = 'italic';
+        if (kid(rp, 'u') && !/^none$/i.test(val(rp, 'u'))) span.style.textDecoration = 'underline';
+        if (on(rp, 'strike')) span.style.textDecoration = 'line-through';
+        // Dans les zones de texte des schémas, la taille de police de la fiche compte pour que tout tienne.
+        const sz = +val(rp, 'sz'); if (ctx.inShape && sz) span.style.fontSize = (sz / 22).toFixed(2) + 'em';
+        const va = val(rp, 'vertAlign');
+        if (va === 'superscript' || va === 'subscript') { span.style.verticalAlign = va === 'superscript' ? 'super' : 'sub'; span.style.fontSize = '0.7em'; }
+      }
+
+      function image(id, wpx, alt) {
+        const m = media.get(id);
+        if (!m) return null;
+        if (m.bad) return mk('span', 'fw-note', `[image au format ${m.bad.toUpperCase()} : non affichable dans le navigateur]`);
+        const img = mk('img', 'fw-img'); img.src = m.url; img.alt = alt || ''; img.loading = 'lazy';
+        if (wpx > 4) img.style.width = (wpx / EM).toFixed(2) + 'em';
+        return img;
+      }
+      const blipId = (e) => { const b = all(e, 'blip')[0]; return b ? b.getAttributeNS(R, 'embed') || b.getAttributeNS(R, 'link') : ''; };
+      const emu = (n) => (+n || 0) / 9525;
+
+      function textBox(txbx) {
+        const box = mk('div', 'fw-shape'); ctx.inShape = (ctx.inShape || 0) + 1; blocksTo(kids(txbx), box); ctx.inShape--;
+        return box.textContent.trim() || box.querySelector('img') ? box : null;
+      }
+      function shape(wsp, wpx) {
+        const tb = all(wsp, 'txbxContent')[0];
+        if (tb) {
+          const n = textBox(tb); if (!n) return null;
+          const sp = kid(wsp, 'spPr'), ln = kid(sp, 'ln');
+          if (ln && kid(ln, 'noFill')) n.classList.add('fw-noline');
+          if (sp && kid(sp, 'noFill')) n.classList.add('fw-nofill');
+          return n;
+        }
+        const id = blipId(wsp); return id ? image(id, wpx) : null;
+      }
+      function group(g, scale) {
+        const out = mk('div', 'fw-group');
+        for (const c of kids(g)) {
+          const xf = all(c, 'ext')[0], wpx = xf ? emu(xf.getAttribute('cx')) * scale : 0;
+          let n = null;
+          if (c.localName === 'wsp') n = shape(c, wpx);
+          else if (c.localName === 'pic') n = image(blipId(c), wpx);
+          else if (c.localName === 'grpSp' || c.localName === 'wgp') n = group(c, scale);
+          if (n) out.append(n);
+        }
+        return out.childNodes.length ? out : null;
+      }
+      function drawing(d, out) {
+        const box = kid(d, 'inline') || kid(d, 'anchor'); if (!box) return;
+        const ext = kid(box, 'extent'), wpx = ext ? emu(ext.getAttribute('cx')) : 0;
+        const pr = kid(box, 'docPr'), alt = pr ? pr.getAttribute('descr') || pr.getAttribute('title') || '' : '';
+        const gd = all(box, 'graphicData')[0]; if (!gd) return;
+        const g = gd.firstElementChild; if (!g) return;
+        let n = null;
+        if (g.localName === 'pic') n = image(blipId(g), wpx, alt);
+        if (n && box.localName === 'anchor' && n.localName === 'img') n.classList.add('fw-block');
+        else if (g.localName === 'wsp') n = shape(g, wpx);
+        else if (g.localName === 'wgp') {
+          const gx = all(g, 'chExt')[0], scale = gx && +gx.getAttribute('cx') ? (+ext.getAttribute('cx')) / +gx.getAttribute('cx') : 1;
+          n = group(g, scale);
+        } else if (g.localName === 'chart') n = mk('span', 'fw-note', '[graphique de la fiche : ouvrez la fiche Word pour le voir]');
+        else if (g.localName === 'relIds') n = mk('span', 'fw-note', '[schéma SmartArt : ouvrez la fiche Word pour le voir]');
+        if (!n) return;
+        const ph = kid(box, 'positionH'), pv = kid(box, 'positionV');
+        const oh = kid(ph, 'posOffset'), ov = kid(pv, 'posOffset');
+        if (box.localName === 'anchor' && ctx.abs && oh && ov && /^(column|margin|character|insideMargin)$/.test(ph.getAttribute('relativeFrom'))
+            && /^(paragraph|line)$/.test(pv.getAttribute('relativeFrom'))) {
+          // Objet flottant (étiquette d'un schéma) : il garde sa place exacte par rapport au paragraphe.
+          const em = (v) => (emu(v) / EM);
+          const a = mk('div', 'fw-abs');
+          const x = em(oh.textContent), y = em(ov.textContent), w = em(ext.getAttribute('cx')), hgt = em(ext.getAttribute('cy'));
+          a.style.left = x.toFixed(2) + 'em'; a.style.top = y.toFixed(2) + 'em';
+          if (n.localName === 'img') a.style.width = w.toFixed(2) + 'em';
+          else { a.style.minWidth = w.toFixed(2) + 'em'; a.style.maxWidth = (w * 1.7).toFixed(2) + 'em'; a.style.width = 'max-content'; }
+          if (n.classList) n.classList.remove('fw-block');
+          if (n.classList && n.classList.contains('fw-shape')) n.style.minHeight = hgt.toFixed(2) + 'em';
+          if (box.getAttribute('behindDoc') === '1') a.style.zIndex = '0'; else a.style.zIndex = '1';
+          a.append(n); ctx.abs.push({ a, right: x + w, bottom: y + hgt });
+          return;
+        }
+        out.append(n);
+      }
+      function vml(e, out) {
+        for (const tb of all(e, 'txbxContent')) { const n = textBox(tb); if (n) out.append(n); }
+        for (const im of all(e, 'imagedata')) {
+          const id = im.getAttributeNS(R, 'id') || im.getAttributeNS(R, 'pict'); if (!id) continue;
+          const sh = up(im, 'shape'), m = sh && /width:\s*([\d.]+)pt/.exec(sh.getAttribute('style') || '');
+          const n = image(id, m ? +m[1] * 4 / 3 : 0); if (n) out.append(n);
+        }
+      }
+
+      function run(r, out) {
+        const rp = kid(r, 'rPr');
+        if (on(rp, 'vanish')) return;
+        const ans = isAnswerRun(r);
+        let span = null;
+        const text = (s) => {
+          if (!span) {
+            span = mk('span'); styleRun(span, rp);
+            if (ans) { span.className = 'fw-ans'; span.dataset.g = ctx.group; span.title = 'Cliquer pour afficher ou masquer'; ctx.groupHasAns = true; ctx.sec.groups = Math.max(ctx.sec.groups, ctx.group); }
+            out.append(span);
+          }
+          span.append(s);
+        };
+        for (const c of kids(r)) {
+          switch (c.localName) {
+            case 't': text(c.textContent); break;
+            case 'tab': text(' '); break;
+            case 'noBreakHyphen': text('‑'); break;
+            case 'br': case 'cr': if (att(c, 'type') !== 'page') { out.append(mk('br')); span = null; } break;
+            case 'sym': { const ch = (att(c, 'char') || '').toUpperCase().slice(-2); text(SYM[ch] || '•'); break; }
+            case 'drawing': drawing(c, out); span = null; break;
+            case 'pict': case 'object': vml(c, out); span = null; break;
+            case 'AlternateContent': {
+              const alt = kid(c, 'Choice') || kid(c, 'Fallback');
+              for (const x of kids(alt)) { if (x.localName === 'drawing') drawing(x, out); else if (x.localName === 'pict') vml(x, out); }
+              span = null; break;
+            }
+          }
+        }
+      }
+      function inline(e, out) {
+        for (const c of kids(e)) {
+          switch (c.localName) {
+            case 'r': run(c, out); break;
+            case 'hyperlink': {
+              const rel = rels.get(c.getAttributeNS(R, 'id'));
+              const a = rel && /^https?:\/\//i.test(rel.target) ? mk('a', 'fw-link') : mk('span', 'fw-link');
+              if (a.localName === 'a') { a.href = rel.target; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+              inline(c, a); out.append(a); break;
+            }
+            case 'ins': case 'smartTag': case 'customXml': case 'fldSimple': case 'moveTo': case 'dir': case 'bdo': inline(c, out); break;
+            case 'sdt': inline(kid(c, 'sdtContent'), out); break;
+            case 'AlternateContent': run({ children: [c] }, out); break;
+          }
+        }
+      }
+
+      function paragraph(p, parent) {
+        const pp = kid(p, 'pPr');
+        const level = headingLevel(val(pp, 'pStyle'));
+        // Une nouvelle étape de correction commence à chaque texte de question qui suit une réponse.
+        const rs = all(p, 'r').filter((r) => up(r, 'p') === p);
+        const hasAns = rs.some(isAnswerRun), plain = rs.some((r) => !isAnswerRun(r) && /[\p{L}\p{N}]/u.test(runText(r)));
+        if (plain && !hasAns && ctx.groupHasAns) { ctx.group++; ctx.groupHasAns = false; }
+        const el = mk(level >= 0 ? 'h4' : 'p', 'fw-p');
+        const jc = val(pp, 'jc'); if (jc === 'center' || jc === 'right') el.style.textAlign = jc;
+        const np = kid(pp, 'numPr');
+        if (np) {
+          const id = val(np, 'numId'), lvl = val(np, 'ilvl') || '0', def = numFmt.get(id) && numFmt.get(id).get(lvl);
+          if (id && id !== '0') {
+            el.classList.add('fw-li'); el.style.marginLeft = (+lvl * 1.4 + 0.2) + 'em';
+            let mark = '•';
+            if (def && def.fmt && def.fmt !== 'bullet' && def.fmt !== 'none') {
+              const k = id + ':' + lvl, n = (counters.get(k) || 0) + 1; counters.set(k, n);
+              const v = def.fmt === 'lowerLetter' ? String.fromCharCode(96 + n) : def.fmt === 'upperLetter' ? String.fromCharCode(64 + n) : String(n);
+              mark = (def.text || '%1.').replace(/%\d/g, v);
+            } else if (def && def.fmt === 'none') mark = '';
+            if (mark && !/^\s*[•●▪➢\-–]/.test(paraText(p))) el.append(mk('span', 'fw-mark', mark + ' '));
+          }
+        }
+        const outer = ctx.abs; ctx.abs = [];
+        inline(p, el);
+        const abs = ctx.abs; ctx.abs = outer;
+        if (abs.length) {
+          // Schéma : la zone garde les proportions de la fiche et se met à l'échelle de l'écran.
+          const W = Math.max(ctx.colW / 15 / EM, ...abs.map((x) => x.right));
+          const H = Math.max(...abs.map((x) => x.bottom));
+          el.classList.add('fw-stage');
+          el.style.width = W.toFixed(2) + 'em'; el.style.minHeight = H.toFixed(2) + 'em';
+          el.style.fontSize = `min(1em, calc(100cqw / ${W.toFixed(2)}))`;
+          abs.forEach((x) => el.append(x.a));
+          const wrap = mk('div', 'fw-stagewrap'); wrap.append(el); parent.append(wrap); return;
+        }
+        if (!el.textContent.trim() && !el.querySelector('img, .fw-shape, .fw-group, .fw-note')) return;
+        parent.append(el);
+      }
+
+      function table(t, parent) {
+        const rows = kids(t, 'tr');
+        const cols = kids(kid(t, 'tblGrid'), 'gridCol').map((g) => +att(g, 'w') || 0);
+        const cellsOf = (tr) => kids(tr).flatMap((c) => (c.localName === 'tc' ? [c] : c.localName === 'sdt' ? kids(kid(c, 'sdtContent'), 'tc') : []));
+        const span = (tc) => +val(kid(tc, 'tcPr'), 'gridSpan') || 1;
+        const shaded = (tc) => { const s = kid(kid(tc, 'tcPr'), 'shd'), f = (att(s, 'fill') || '').toUpperCase(); return f && f !== 'AUTO' && f !== 'FFFFFF'; };
+        const fill = (tc, box, dxa) => {
+          const prev = ctx.colW; if (dxa) ctx.colW = dxa;
+          blocksTo(kids(tc), box); ctx.colW = prev;
+          if (shaded(tc)) box.classList.add('fw-shade'); return box;
+        };
+        const cellW = (tc) => +att(kid(kid(tc, 'tcPr'), 'tcW'), 'w') || 0;
+        if (rows.length === 1) {
+          // Tableau de mise en page (cadre ou colonnes « questions | ressources »)
+          const cells = cellsOf(rows[0]);
+          if (cells.length === 1) { const d = fill(cells[0], mk('div', 'fw-frame'), cellW(cells[0]) || cols[0]); if (d.childNodes.length) parent.append(d); return; }
+          const wrap = mk('div', 'fw-cols'); let gi = 0;
+          const widths = cells.map((tc) => { const n = span(tc); const w = cols.slice(gi, gi + n).reduce((a, b) => a + b, 0); gi += n; return w || 1; });
+          wrap.style.gridTemplateColumns = widths.map((w) => `minmax(0, ${w}fr)`).join(' ');
+          cells.forEach((tc, k) => wrap.append(fill(tc, mk('div', 'fw-frame'), cellW(tc) || widths[k])));
+          parent.append(wrap); return;
+        }
+        const tbl = mk('table', 'fw-table');
+        const tp = kid(t, 'tblPr'), bd = kid(tp, 'tblBorders');
+        const none = (n) => /^(nil|none)$/.test(att(kid(bd, n), 'val'));
+        if (bd && none('insideH') && none('insideV')) tbl.classList.add('fw-plain');
+        const tw = kid(tp, 'tblW');
+        if (tw && att(tw, 'type') === 'dxa' && +att(tw, 'w')) tbl.style.width = `min(100%, ${(+att(tw, 'w') / 15 / EM).toFixed(1)}em)`;
+        if (val(tp, 'jc') === 'center') tbl.style.marginInline = 'auto';
+        const total = cols.reduce((a, b) => a + b, 0);
+        if (total) { const cg = mk('colgroup'); cols.forEach((w) => { const c = mk('col'); c.style.width = (w / total * 100).toFixed(1) + '%'; cg.append(c); }); tbl.append(cg); }
+        const grid = rows.map((tr) => { let gi = 0; return cellsOf(tr).map((tc) => { const g = gi; gi += span(tc); return { tc, g, m: kid(kid(tc, 'tcPr'), 'vMerge') }; }); });
+        const tb = mk('tbody');
+        grid.forEach((row, i) => {
+          const tr = mk('tr');
+          for (const c of row) {
+            if (c.m && att(c.m, 'val') !== 'restart') continue; // suite d'une cellule fusionnée
+            const td = fill(c.tc, mk('td'), cellW(c.tc));
+            const va = val(kid(c.tc, 'tcPr'), 'vAlign'); if (va === 'center' || va === 'bottom') td.style.verticalAlign = va === 'center' ? 'middle' : 'bottom';
+            const n = span(c.tc); if (n > 1) td.colSpan = n;
+            if (c.m) { let k = i + 1; while (k < grid.length && grid[k].some((x) => x.g === c.g && x.m && att(x.m, 'val') !== 'restart')) k++; if (k - i > 1) td.rowSpan = k - i; }
+            tr.append(td);
+          }
+          tb.append(tr);
+        });
+        tbl.append(tb);
+        const sc = mk('div', 'fw-scroll'); sc.append(tbl); parent.append(sc);
+      }
+
+      function blocksTo(list, parent) {
+        for (const b of list) {
+          if (b.localName === 'p') paragraph(b, parent);
+          else if (b.localName === 'tbl') table(b, parent);
+          else if (b.localName === 'sdt') blocksTo(kids(kid(b, 'sdtContent')), parent);
+          else if (b.localName === 'customXml' || b.localName === 'ins') blocksTo(kids(b), parent);
+          else if (b.localName === 'AlternateContent') blocksTo(kids(kid(b, 'Choice') || kid(b, 'Fallback')), parent);
+        }
+      }
+
+      // Découpage en parties selon les titres de la fiche
+      const sections = [];
+      let title = '';
+      const sp = kid(body, 'sectPr'), pg = kid(sp, 'pgSz'), mar = kid(sp, 'pgMar');
+      const textW = (+att(pg, 'w') || 11906) - (+att(mar, 'left') || 1134) - (+att(mar, 'right') || 1134);
+      const start = (label, noAns) => {
+        const el = mk('div', 'fw-body');
+        ctx = { sec: { label, el, groups: 0 }, group: 1, groupHasAns: false, noAns, colW: textW, abs: null };
+        sections.push(ctx.sec);
+      };
+      if (firstHead !== 0) start(firstHead > 0 ? 'Présentation' : 'Toute la fiche', firstHead > 0);
+      blocks.forEach((b, i) => {
+        if (topHeading(b) && headingLevel(val(kid(b, 'pPr'), 'pStyle')) === splitLevel) {
+          const t = paraText(b).replace(/\s+/g, ' ').trim();
+          // Pas de réponses à masquer dans les parties d'auto-évaluation (compétences, quiz)
+          start(t.replace(/\s*\(\s*\d+\s*(?:[’'′]|min)\s*\)\s*$/i, '') || `Partie ${sections.length + 1}`, /comp[ée]tence|quiz/i.test(t));
+          return;
+        }
+        blocksTo([b], ctx.sec.el);
+      });
+      if (firstHead > 0) {
+        const t = all(blocks[0].ownerDocument, 'p').find((p) => headingLevel(val(kid(p, 'pPr'), 'pStyle')) >= 0 && up(p, 'tbl'));
+        title = t ? paraText(t).trim() : '';
+      }
+      const kept = sections.filter((s) => s.el.textContent.trim() || s.el.querySelector('img'));
+      const first = kept.findIndex((s) => /^activit/i.test(s.label));
+      const withAns = kept.findIndex((s) => s.groups > 0);
+      return { title, sections: kept, start: first >= 0 ? first : withAns >= 0 ? withAns : 0, colors: [...answer], urls };
+    }
+    return { parse };
+  })();
+  /* FICHE-WORD:END */
+
+  let zipLib = null;
+  function loadZip() {
+    if (!zipLib) zipLib = loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(() => window.JSZip);
+    zipLib.catch(() => (zipLib = null));
+    return zipLib;
   }
-  function fitDocx(dv) {
-    const page = dv.querySelector('section.docx'); const wrap = dv.querySelector('.docx-wrapper');
-    if (!page || !wrap) return;
-    wrap.style.zoom = '';
-    const z = Math.min(2, (dv.clientWidth - 8) / page.offsetWidth);
-    if (z > 0) wrap.style.zoom = String(z);
-  }
-  async function showDocx(path, dv, meta, key) {
+  const ficheCache = new Map(); // chemin → { when, model }
+  let fiche = null;             // fiche affichée : { key, model, sec, dv, tools }
+
+  async function showFiche(path, dv, meta, key) {
     const name = path.split('/').pop();
     if (cloud.mode !== 'github') { dv.replaceChildren(h('p', { class: 'notice', text: `« ${name} » est dans votre dépôt GitHub : connectez ce navigateur à GitHub dans Préparer.` })); return; }
     try {
-      const [lib, blob, when] = await Promise.all([loadDocxLib(), ghFetchFile(path), ghLastUpdate(path)]);
+      const [JSZip, when] = await Promise.all([loadZip(), ghLastUpdate(path)]);
+      let hit = ficheCache.get(path);
+      if (!hit || !when || +hit.when !== +when) {
+        const blob = await ghFetchFile(path);
+        if (key !== contentKey) return;
+        const model = await FicheWord.parse(await blob.arrayBuffer(), JSZip);
+        if (hit) hit.model.urls.forEach((u) => URL.revokeObjectURL(u));
+        hit = { when, model }; ficheCache.set(path, hit);
+      }
       if (key !== contentKey) return;
+      if (hit.runId !== run.id) { // nouvelle séance : toutes les réponses sont de nouveau masquées
+        hit.runId = run.id; hit.model.sec = null;
+        hit.model.sections.forEach((x) => x.el.querySelectorAll('.fw-ans.on, .fw-ans.cur').forEach((e) => e.classList.remove('on', 'cur')));
+      }
       meta.textContent = when ? `${name} · version du ${dateFr(when)} à ${hhmm(when)}` : name;
-      const holder = h('div');
-      await lib.renderAsync(blob, holder, null, { inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, experimental: true, useBase64URL: true });
-      if (key !== contentKey) return;
-      dv.replaceChildren(holder);
-      fitDocx(dv);
+      if (!hit.model.sections.length) { dv.replaceChildren(h('p', { class: 'notice', text: `« ${name} » ne contient pas de texte à afficher.` })); return; }
+      fiche = { key, model: hit.model, sec: hit.model.sec != null ? hit.model.sec : hit.model.start, dv, tools: h('div', { class: 'fw-tools' }) };
+      drawFiche();
     } catch (e) {
       if (key !== contentKey) return;
-      dv.replaceChildren(h('p', { class: 'notice', text: e && e.status ? ghMessage(e) : `Impossible d’afficher « ${name} » ici. Vérifiez la connexion du poste.` }));
+      dv.replaceChildren(h('p', { class: 'notice', text: e && e.status ? ghMessage(e) : `Impossible de lire « ${name} ». Vérifiez la connexion du poste, ou ouvrez la fiche dans Word et enregistrez-la de nouveau.` }));
     }
   }
-  window.addEventListener('resize', () => { const dv = document.querySelector('#content .docx-view'); if (dv) fitDocx(dv); });
-  document.addEventListener('fullscreenchange', () => setTimeout(() => { const dv = document.querySelector('#content .docx-view'); if (dv) fitDocx(dv); }, 100));
+  const ficheShown = (s) => { const g = new Set(); s.el.querySelectorAll('.fw-ans.on').forEach((e) => g.add(e.dataset.g)); return g.size; };
+  function ficheTools() {
+    const f = fiche, s = f.model.sections[f.sec], shown = ficheShown(s), total = s.groups;
+    const nav = f.model.sections.length > 1 ? h('div', { class: 'fw-nav', role: 'group', 'aria-label': 'Parties de la fiche' },
+      f.model.sections.map((x, i) => h('button', { type: 'button', 'aria-pressed': String(i === f.sec), onclick: () => { f.sec = f.model.sec = i; drawFiche(); } },
+        x.label, x.groups ? h('span', { class: 'n', text: String(x.groups) }) : null))) : null;
+    const step = total ? h('div', { class: 'fw-step' },
+      h('span', { class: 'count', text: `${shown}/${total} réponse${total > 1 ? 's' : ''}` }),
+      h('button', { class: 'btn small primary', text: 'Réponse suivante', 'aria-keyshortcuts': 'R', disabled: shown === total, onclick: () => ficheReveal('next') }),
+      h('button', { class: 'btn small', text: 'Tout afficher', disabled: shown === total, onclick: () => ficheReveal('all') }),
+      h('button', { class: 'btn small ghost', text: 'Tout masquer', disabled: shown === 0, onclick: () => ficheReveal('none') }))
+      : h('p', { class: 'hint', text: 'Rien à masquer dans cette partie : elle s’affiche telle quelle.' });
+    f.tools.replaceChildren(...[nav, step].filter(Boolean));
+    const cur = nav && nav.querySelector('[aria-pressed="true"]');
+    if (cur) requestAnimationFrame(() => { nav.scrollLeft = cur.offsetLeft - nav.clientWidth / 2 + cur.offsetWidth / 2; });
+  }
+  function drawFiche() {
+    const f = fiche, s = f.model.sections[f.sec];
+    if (!s.wired) {
+      s.wired = true;
+      s.el.addEventListener('click', (e) => { const a = e.target.closest('.fw-ans'); if (a) ficheReveal(a.dataset.g); });
+    }
+    const body = h('div', { class: 'fw-masked' }, s.el);
+    ficheTools();
+    f.dv.replaceChildren(f.tools, body);
+    const box = $('#content'); if (box) box.scrollTop = 0;
+  }
+  function ficheReveal(which) {
+    const f = fiche; if (!f || f.key !== contentKey) return;
+    const s = f.model.sections[f.sec]; if (!s.groups) return;
+    const spans = (g) => s.el.querySelectorAll(`.fw-ans[data-g="${g}"]`);
+    s.el.querySelectorAll('.fw-ans.cur').forEach((e) => e.classList.remove('cur'));
+    if (which === 'all' || which === 'none') s.el.querySelectorAll('.fw-ans').forEach((e) => e.classList.toggle('on', which === 'all'));
+    else {
+      let g = which;
+      if (which === 'next') { g = null; for (let k = 1; k <= s.groups; k++) if (spans(k).length && !spans(k)[0].classList.contains('on')) { g = k; break; } }
+      if (g == null) return;
+      const list = spans(g), show = !list[0].classList.contains('on');
+      list.forEach((e) => { e.classList.toggle('on', show); if (show) e.classList.add('cur'); });
+      if (show && list[0].scrollIntoView) list[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    ficheTools();
+  }
 
   let contentKey = '';
   function renderContent(p) {
@@ -1116,7 +1603,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         const meta = h('span', { class: 'muted' });
         const dv = h('div', { class: 'docx-view' }, h('p', { class: 'notice', text: p.fiche ? 'Chargement de la dernière version de la fiche…' : 'Aucune fiche Word choisie pour cette activité.' }));
         nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` }), meta), dv];
-        if (p.fiche) setTimeout(() => showDocx(p.fiche, dv, meta, key));
+        if (p.fiche) setTimeout(() => showFiche(p.fiche, dv, meta, key));
       } else if (p.corr === 'lien') {
         nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` })),
           p.link ? h('a', { class: 'btn primary open-link', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le corrigé dans OneDrive ↗')
@@ -1278,6 +1765,32 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   // ——— Démarrage ———
   document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  // ——— Version affichée et détection d'une version plus récente en ligne ———
+  (function versionCheck() {
+    const [d, t] = APP_VERSION.split(' ');
+    const [y, mo, da] = d.split('-').map(Number);
+    const label = new Date(y, mo - 1, da).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+    $('#appver').textContent = `Séance en direct · version du ${label} à ${t.replace(':', ' h ')}`;
+    if (!/^https?:$/.test(location.protocol)) return;
+    const bar = $('#update-bar');
+    async function check() {
+      try {
+        const r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) return;
+        const m = (await r.text()).match(/const APP_VERSION = '([^']+)'/);
+        if (m && m[1] !== APP_VERSION && m[1] > APP_VERSION) bar.hidden = false;
+      } catch (e) { /* hors ligne : on réessaiera plus tard */ }
+    }
+    $('#update-now').addEventListener('click', async () => {
+      if (run && run.resumedAt && !run.finished) toast('Le chrono continue : l’heure de départ est conservée');
+      try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) {}
+      location.reload();
+    });
+    setTimeout(check, 3000);
+    setInterval(check, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  })();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && run && run.resumedAt && !run.finished) keepAwake(true); });
   if (!run) { run = buildRun(seance); saveRun(); }
   show(location.hash.slice(1));
