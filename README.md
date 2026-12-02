@@ -43,6 +43,15 @@ Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Prépare
 - Pour la correction par **lien OneDrive**, rien n'est copié : le bouton ouvre le lien dans un nouvel onglet.
 - Si deux postes modifient en même temps, c'est le dernier enregistrement qui gagne. Ouvrez **Recharger depuis GitHub** en arrivant sur un poste pour partir de la dernière version.
 
+## Fiches Word corrigées, mises à jour automatiquement
+
+Sur le Mac de l'enseignant, un petit service copie toutes les 2 minutes, dans le dossier `fiches/` du dépôt privé, les `.docx` de OneDrive dont le nom contient « corrigé » ou « correction ». Il ne copie que les fiches modifiées.
+
+- Dans **Préparer**, pour une activité, choisissez **Fiche Word corrigée (mise à jour automatique)**, puis la fiche dans la liste.
+- En classe, la correction affiche la dernière version synchronisée, avec sa date.
+- Le service a besoin que le Mac soit allumé et OneDrive synchronisé. Son journal se trouve dans `~/Library/Logs/seance-en-direct-sync.log`.
+- Pour l'arrêter : `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/fr.seance-en-direct.sync-corriges.plist`
+
 ## Sécurité
 
 - Le jeton reste dans le navigateur du poste où vous l'avez saisi. Il ne donne accès qu'au dépôt `seance-donnees`.

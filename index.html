@@ -215,6 +215,10 @@ kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line
 .box .answer { margin-top: 0; }
 .box .reveal { margin-top: 0; align-self: flex-start; font-size: 0.8em; }
 .qedit .qa > b { font-size: 0.9rem; }
+.docx-view { min-width: 0; overflow-x: hidden; }
+.docx-view .docx-wrapper { background: var(--sunk) !important; padding: 12px !important; border-radius: 8px; }
+.docx-view .docx-wrapper > section.docx { margin-bottom: 12px !important; box-shadow: 0 1px 4px rgb(0 0 0 / 0.18) !important; }
+.linkfield .file-row select { flex: 1 1 14rem; }
 .answer { margin-top: 8px; padding: 10px 14px; border-radius: 8px; background: color-mix(in oklab, var(--good) 13%, var(--surface)); white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
 .answer b { display: block; font-size: 0.55em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--good); }
 .answer.empty-ans { color: var(--muted); font-style: italic; }
@@ -528,6 +532,21 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     if (!r.ok) throw ghError(r);
     return { gh: path, name: f.name, type: f.type };
   }
+  async function ghListFiches() {
+    const r = await ghApi(`/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/git/trees/HEAD?recursive=1`);
+    if (!r.ok) throw ghError(r);
+    const j = await r.json();
+    return (j.tree || []).filter((t) => t.type === 'blob' && /^fiches\/.+\.docx$/i.test(t.path)).map((t) => t.path).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+  async function ghLastUpdate(path) {
+    try {
+      const r = await ghApi(`/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/commits?per_page=1&path=${encodeURIComponent(path)}`);
+      if (!r.ok) return null;
+      const j = await r.json(); const d = j[0] && j[0].commit && j[0].commit.committer && j[0].commit.committer.date;
+      return d ? new Date(d) : null;
+    } catch (e) { return null; }
+  }
+  let fichesCache = null;
   async function ghFetchFile(path) {
     const r = await ghApi(ghPath(path), { accept: 'application/vnd.github.raw' });
     if (!r.ok) throw ghError(r);
@@ -622,7 +641,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
           if (!a) base.missing = true;
           else {
             base.boxes = a.kind === 'situation';
-            base.actName = a.name; base.corr = base.boxes ? 'texte' : a.corr; base.file = a.file || null; base.link = isHttps(a.link) ? a.link.trim() : '';
+            base.actName = a.name; base.corr = base.boxes ? 'texte' : a.corr; base.file = a.file || null; base.link = isHttps(a.link) ? a.link.trim() : ''; base.fiche = a.fiche || '';
             base.questions = (a.questions || []).filter((q) => q.q.trim() || (q.a || '').trim()).map((q) => ({ q: q.q, a: q.a || '' }));
             base.open = base.questions.map(() => false);
           }
@@ -729,7 +748,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     if (p.kind === 'activite') {
       const n = p.questions.filter((q) => q.q.trim()).length;
       const c = p.corr === 'fichier' ? (p.file ? `fichier « ${p.file.name} »` : 'fichier à importer')
-        : p.corr === 'lien' ? (isHttps(p.link) ? 'lien OneDrive' : 'lien à coller') : 'réponses écrites';
+        : p.corr === 'lien' ? (isHttps(p.link) ? 'lien OneDrive' : 'lien à coller')
+        : p.corr === 'fiche' ? (p.fiche ? `fiche Word « ${p.fiche.split('/').pop()} »` : 'fiche Word à choisir') : 'réponses écrites';
       return [h('b', { text: plural(n, 'question') }), ` · correction : ${c}`];
     }
     if (p.kind === 'situation') {
@@ -806,6 +826,28 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       check();
       linkField = h('div', { class: 'linkfield' }, li, msg);
     }
+    let ficheField = null;
+    if (p.corr === 'fiche') {
+      const msg = h('p', { class: 'hint' });
+      const sel = h('select', { id: 'fiche-' + p.id, 'aria-label': 'Fiche Word corrigée' });
+      const fill = (list) => {
+        sel.replaceChildren(h('option', { value: '', text: list ? 'Choisir la fiche corrigée…' : 'Chargement…' }),
+          ...(list || []).map((path) => h('option', { value: path, text: path.replace(/^fiches\//, '').split('/').join(' › ') })));
+        if (p.fiche && list && !list.includes(p.fiche)) sel.append(h('option', { value: p.fiche, text: `${p.fiche.replace(/^fiches\//, '')} (introuvable)` }));
+        sel.value = p.fiche || '';
+      };
+      const load = async (force) => {
+        if (cloud.mode !== 'github') { msg.textContent = 'Connectez d’abord ce navigateur à GitHub (bloc Synchronisation GitHub).'; fill([]); return; }
+        if (!fichesCache || force) { fill(null); try { fichesCache = await ghListFiches(); } catch (e) { msg.textContent = ghMessage(e); fill([]); return; } }
+        fill(fichesCache);
+        msg.textContent = fichesCache.length
+          ? `${plural(fichesCache.length, 'fiche corrigée')} synchronisée${fichesCache.length > 1 ? 's' : ''} depuis OneDrive. En classe, la dernière version enregistrée s’affiche automatiquement.`
+          : 'Aucune fiche synchronisée pour l’instant. La synchronisation se fait depuis votre Mac.';
+      };
+      sel.addEventListener('change', () => { p.fiche = sel.value; rerender(); });
+      ficheField = h('div', { class: 'linkfield' }, h('div', { class: 'file-row' }, sel, h('button', { class: 'btn small ghost', text: 'Actualiser', onclick: () => load(true) })), msg);
+      load(false);
+    }
 
     const linked = seance.phases.find((x) => x.kind === 'correction' && x.linkTo === p.id);
     const linkRow = linked
@@ -816,7 +858,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         } }));
 
     return [h('div', { class: 'sub', text: 'Questions' }), p.questions.length ? list : h('p', { class: 'hint', text: 'Pas encore de question. Elles s’afficheront en grand pendant l’activité.' }), h('div', null, addQ),
-      h('div', { class: 'sub', text: 'Correction' }), h('div', { class: 'radio-row' }, radio('texte', 'Mes réponses écrites ci-dessus'), radio('fichier', 'Fichier importé depuis OneDrive'), radio('lien', 'Lien de partage OneDrive')), fileRow, linkField, linkRow];
+      h('div', { class: 'sub', text: 'Correction' }), h('div', { class: 'radio-row' }, radio('texte', 'Mes réponses écrites ci-dessus'), radio('fiche', 'Fiche Word corrigée (mise à jour automatique)'), radio('fichier', 'Fichier importé'), radio('lien', 'Lien de partage OneDrive')), ficheField, fileRow, linkField, linkRow];
   }
   function situationBody(p) {
     ensureSituation(p, p.questions.map((q) => q.a));
@@ -871,7 +913,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     sel.value = p.linkTo || '';
     sel.addEventListener('change', () => { p.linkTo = sel.value || null; rerender(); });
     const a = acts.find((x) => x.id === p.linkTo);
-    const what = !a ? '' : a.kind === 'situation' ? 'Affichera les 3 encadrés avec vos réponses, un par un ou tous d’un coup.' : a.corr === 'fichier' ? (a.file ? `Affichera le fichier « ${a.file.name} ».` : 'L’activité doit avoir un fichier importé.')
+    const what = !a ? '' : a.kind === 'situation' ? 'Affichera les 3 encadrés avec vos réponses, un par un ou tous d’un coup.'
+      : a.corr === 'fiche' ? (a.fiche ? `Affichera la dernière version de « ${a.fiche.split('/').pop()} ».` : 'L’activité doit avoir une fiche Word choisie.') : a.corr === 'fichier' ? (a.file ? `Affichera le fichier « ${a.file.name} ».` : 'L’activité doit avoir un fichier importé.')
       : a.corr === 'lien' ? (isHttps(a.link) ? 'Affichera un bouton pour ouvrir le corrigé OneDrive.' : 'L’activité doit avoir un lien OneDrive.') : `Affichera les ${plural(a.questions.length, 'question')} et vos réponses, une par une ou toutes d’un coup.`;
     return [h('label', { class: 'field' }, h('span', { text: 'Phase corrigée' }), sel), what ? h('p', { class: 'hint', text: what }) : null];
   }
@@ -999,6 +1042,41 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       if (key === contentKey) box.replaceChildren(h('p', { class: 'notice', text: 'Impossible d’afficher ce PDF ici. Essayez de l’enregistrer en image (capture ou export PNG) puis de le joindre.' }));
     }
   }
+  let docxLib = null;
+  function loadDocxLib() {
+    if (!docxLib) docxLib = loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js')
+      .then(() => loadScript('https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js'))
+      .then(() => window.docx);
+    docxLib.catch(() => (docxLib = null));
+    return docxLib;
+  }
+  function fitDocx(dv) {
+    const page = dv.querySelector('section.docx'); const wrap = dv.querySelector('.docx-wrapper');
+    if (!page || !wrap) return;
+    wrap.style.zoom = '';
+    const z = Math.min(2, (dv.clientWidth - 8) / page.offsetWidth);
+    if (z > 0) wrap.style.zoom = String(z);
+  }
+  async function showDocx(path, dv, meta, key) {
+    const name = path.split('/').pop();
+    if (cloud.mode !== 'github') { dv.replaceChildren(h('p', { class: 'notice', text: `« ${name} » est dans votre dépôt GitHub : connectez ce navigateur à GitHub dans Préparer.` })); return; }
+    try {
+      const [lib, blob, when] = await Promise.all([loadDocxLib(), ghFetchFile(path), ghLastUpdate(path)]);
+      if (key !== contentKey) return;
+      meta.textContent = when ? `${name} · version du ${dateFr(when)} à ${hhmm(when)}` : name;
+      const holder = h('div');
+      await lib.renderAsync(blob, holder, null, { inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, experimental: true, useBase64URL: true });
+      if (key !== contentKey) return;
+      dv.replaceChildren(holder);
+      fitDocx(dv);
+    } catch (e) {
+      if (key !== contentKey) return;
+      dv.replaceChildren(h('p', { class: 'notice', text: e && e.status ? ghMessage(e) : `Impossible d’afficher « ${name} » ici. Vérifiez la connexion du poste.` }));
+    }
+  }
+  window.addEventListener('resize', () => { const dv = document.querySelector('#content .docx-view'); if (dv) fitDocx(dv); });
+  document.addEventListener('fullscreenchange', () => setTimeout(() => { const dv = document.querySelector('#content .docx-view'); if (dv) fitDocx(dv); }, 100));
+
   let contentKey = '';
   function renderContent(p) {
     const box = $('#content'), stage = $('#stage');
@@ -1022,6 +1100,11 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         const fv = h('div', { class: 'file-view' }, h('p', { class: 'notice', text: p.file ? 'Chargement de la correction…' : 'Aucun fichier de correction joint à cette activité.' }));
         nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` }), p.file ? h('span', { class: 'muted', text: p.file.name }) : null), fv];
         if (p.file) setTimeout(() => showFile(p.file, fv, key));
+      } else if (p.corr === 'fiche') {
+        const meta = h('span', { class: 'muted' });
+        const dv = h('div', { class: 'docx-view' }, h('p', { class: 'notice', text: p.fiche ? 'Chargement de la dernière version de la fiche…' : 'Aucune fiche Word choisie pour cette activité.' }));
+        nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` }), meta), dv];
+        if (p.fiche) setTimeout(() => showDocx(p.fiche, dv, meta, key));
       } else if (p.corr === 'lien') {
         nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` })),
           p.link ? h('a', { class: 'btn primary open-link', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le corrigé dans OneDrive ↗')
