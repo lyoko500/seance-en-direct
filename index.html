@@ -245,6 +245,9 @@ kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line
 .fw-ans { color: var(--good); font-weight: 600; border-radius: 4px; cursor: pointer; transition: background-color 0.3s; }
 .fw-masked .fw-ans:not(.on) { color: transparent; background: color-mix(in oklab, var(--muted) 16%, transparent); box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--muted) 55%, transparent); user-select: none; }
 .fw-ans.cur { background: color-mix(in oklab, var(--good) 16%, transparent); }
+.fw-student .fw-ans, .fw-student .fw-ans.cur { color: transparent; background: color-mix(in oklab, var(--muted) 16%, transparent); box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--muted) 55%, transparent); user-select: none; cursor: default; }
+.fw-nores .fw-res { display: none; }
+.fw-nores .fw-hasres { grid-template-columns: minmax(0, 1fr) !important; }
 .fw-img.fw-block { display: block; margin: 0.2em auto; }
 .fw-table.fw-plain td { border-color: transparent; }
 @media (max-width: 700px) { .fw-cols { grid-template-columns: minmax(0, 1fr) !important; } }
@@ -440,7 +443,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
   // Version de l'application : à changer à chaque modification publiée.
-  const APP_VERSION = '2026-12-02 21:06';
+  const APP_VERSION = '2026-12-02 21:16';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
@@ -685,7 +688,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       phases: s.phases.map((p0) => {
         const p = normPhase(p0);
         const base = { name: p.name || 'Phase', color: p.color, planned: Math.round(p.min * 60), target: Math.round(p.min * 60), real: 0, kind: p.kind };
-        if (p.kind === 'activite') base.questions = p.questions.filter((q) => q.q.trim()).map((q) => ({ q: q.q }));
+        if (p.kind === 'activite') { base.questions = p.questions.filter((q) => q.q.trim()).map((q) => ({ q: q.q })); if (p.corr === 'fiche' && p.fiche) base.fiche = p.fiche; }
         if (p.kind === 'situation') { base.text = p.text || ''; base.image = p.image || null; base.questions = BOX_TITLES.map((t) => ({ q: t })); }
         if (p.kind === 'correction') {
           const a = s.phases.find((x) => x.id === p.linkTo && isSource(x));
@@ -1423,7 +1426,12 @@ tfoot td { font-weight: 700; border-bottom: 0; }
           const wrap = mk('div', 'fw-cols'); let gi = 0;
           const widths = cells.map((tc) => { const n = span(tc); const w = cols.slice(gi, gi + n).reduce((a, b) => a + b, 0); gi += n; return w || 1; });
           wrap.style.gridTemplateColumns = widths.map((w) => `minmax(0, ${w}fr)`).join(' ');
-          cells.forEach((tc, k) => wrap.append(fill(tc, mk('div', 'fw-frame'), cellW(tc) || widths[k])));
+          cells.forEach((tc, k) => {
+            const d = fill(tc, mk('div', 'fw-frame'), cellW(tc) || widths[k]);
+            // Colonne « Ressources » / « Fiches connaissances » : utile pendant l'activité, pas à la correction
+            if (d.firstElementChild && /^\s*(ressources?|documents?|fiches? connaissances?)\b/i.test(d.firstElementChild.textContent)) { d.classList.add('fw-res'); wrap.classList.add('fw-hasres'); }
+            wrap.append(d);
+          });
           parent.append(wrap); return;
         }
         const tbl = mk('table', 'fw-table');
@@ -1505,7 +1513,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   const ficheCache = new Map(); // chemin → { when, model }
   let fiche = null;             // fiche affichée : { key, model, sec, dv, tools }
 
-  async function showFiche(path, dv, meta, key) {
+  async function showFiche(path, dv, meta, key, mode = 'correction') {
     const name = path.split('/').pop();
     if (cloud.mode !== 'github') { dv.replaceChildren(h('p', { class: 'notice', text: `« ${name} » est dans votre dépôt GitHub : connectez ce navigateur à GitHub dans Préparer.` })); return; }
     try {
@@ -1525,7 +1533,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       }
       meta.textContent = when ? `${name} · version du ${dateFr(when)} à ${hhmm(when)}` : name;
       if (!hit.model.sections.length) { dv.replaceChildren(h('p', { class: 'notice', text: `« ${name} » ne contient pas de texte à afficher.` })); return; }
-      fiche = { key, model: hit.model, sec: hit.model.sec != null ? hit.model.sec : hit.model.start, dv, tools: h('div', { class: 'fw-tools' }) };
+      fiche = { key, mode, model: hit.model, sec: hit.model.sec != null ? hit.model.sec : hit.model.start, dv, tools: h('div', { class: 'fw-tools' }) };
       drawFiche();
     } catch (e) {
       if (key !== contentKey) return;
@@ -1538,7 +1546,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const nav = f.model.sections.length > 1 ? h('div', { class: 'fw-nav', role: 'group', 'aria-label': 'Parties de la fiche' },
       f.model.sections.map((x, i) => h('button', { type: 'button', 'aria-pressed': String(i === f.sec), onclick: () => { f.sec = f.model.sec = i; drawFiche(); } },
         x.label, x.groups ? h('span', { class: 'n', text: String(x.groups) }) : null))) : null;
-    const step = total ? h('div', { class: 'fw-step' },
+    const step = f.mode === 'eleve' ? null : total ? h('div', { class: 'fw-step' },
       h('span', { class: 'count', text: `${shown}/${total} réponse${total > 1 ? 's' : ''}` }),
       h('button', { class: 'btn small primary', text: 'Réponse suivante', 'aria-keyshortcuts': 'R', disabled: shown === total, onclick: () => ficheReveal('next') }),
       h('button', { class: 'btn small', text: 'Tout afficher', disabled: shown === total, onclick: () => ficheReveal('all') }),
@@ -1552,15 +1560,16 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const f = fiche, s = f.model.sections[f.sec];
     if (!s.wired) {
       s.wired = true;
-      s.el.addEventListener('click', (e) => { const a = e.target.closest('.fw-ans'); if (a) ficheReveal(a.dataset.g); });
+      s.el.addEventListener('click', (e) => { const a = e.target.closest('.fw-ans'); if (a && fiche && fiche.mode !== 'eleve') ficheReveal(a.dataset.g); });
     }
-    const body = h('div', { class: 'fw-masked' }, s.el);
+    // Correction : sans la colonne « Ressources ». Activité : la fiche entière, réponses toujours cachées.
+    const body = h('div', { class: f.mode === 'eleve' ? 'fw-student' : 'fw-masked fw-nores' }, s.el);
     ficheTools();
     f.dv.replaceChildren(f.tools, body);
     const box = $('#content'); if (box) box.scrollTop = 0;
   }
   function ficheReveal(which) {
-    const f = fiche; if (!f || f.key !== contentKey) return;
+    const f = fiche; if (!f || f.key !== contentKey || f.mode === 'eleve') return;
     const s = f.model.sections[f.sec]; if (!s.groups) return;
     const spans = (g) => s.el.querySelectorAll(`.fw-ans[data-g="${g}"]`);
     s.el.querySelectorAll('.fw-ans.cur').forEach((e) => e.classList.remove('cur'));
@@ -1590,6 +1599,12 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         h('div', { class: 'sub', text: 'Complétez les 3 encadrés au crayon à papier' }),
         h('div', { class: 'boxes' }, p.questions.map((q) => h('div', { class: 'box' }, h('b', { text: q.q }), h('div', { class: 'box-lines' }))))];
       if (imgBox) setTimeout(() => showFile(p.image, imgBox, key, 'L’image'));
+    } else if (!run.finished && p.kind === 'activite' && p.fiche) {
+      // Activité : les questions de la fiche corrigée, réponses cachées (comme la fiche élève)
+      const meta = h('span', { class: 'muted' });
+      const dv = h('div', { class: 'docx-view' }, h('p', { class: 'notice', text: 'Chargement des questions de la fiche…' }));
+      nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Activité · ${p.name}` }), meta), dv];
+      setTimeout(() => showFiche(p.fiche, dv, meta, key, 'eleve'));
     } else if (!run.finished && p.kind === 'activite' && p.questions && p.questions.length) {
       nodes = [h('div', { class: 'content-bar' }, h('h3', { text: plural(p.questions.length, 'question') })),
         h('ol', { class: 'qs' }, p.questions.map((q) => h('li', null, h('div', { class: 'qtext', text: q.q }))))];

@@ -48,6 +48,8 @@ Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Prépare
 Sur le Mac de l'enseignant, un petit service copie toutes les 2 minutes, dans le dossier `fiches/` du dépôt privé, les `.docx` de OneDrive dont le nom contient « corrigé » ou « correction ». Il ne copie que les fiches modifiées.
 
 - Dans **Préparer**, pour une activité, choisissez **Fiche Word corrigée (mise à jour automatique)**, puis la fiche dans la liste.
+- Pendant la phase **Activité**, la fiche s'affiche avec ses questions, ses documents ressources et des cases vides à la place des réponses.
+- Pendant la phase **Correction**, les mêmes questions s'affichent sans la colonne Ressources, et les réponses se dévoilent une à une.
 - En classe, la correction affiche la dernière version synchronisée, avec sa date. La fiche n'est pas montrée comme une page Word ou PDF : son contenu est intégré à l'application.
   - **Parties** : un bouton par titre de la fiche (Situation déclenchante, Mes constats, Activités, Ma synthèse…). L'application s'ouvre sur la première partie « Activités ».
   - **Réponses** : le texte écrit en couleur dans la correction (vert, rouge, bleu…) est repéré automatiquement et masqué. **Réponse suivante** (ou la touche R) les dévoile une à une. Un clic sur une réponse l'affiche ou la masque.
