@@ -47,6 +47,10 @@ Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Prépare
 
 Une fiche qui ne suit pas le gabarit donne deux phases : la fiche entière à compléter, puis sa correction.
 
+### Collection Pearltrees
+
+Sous le nom de la séance, collez l'adresse de la collection Pearltrees de la séquence (ouvrez la collection, puis copiez l'adresse de la page). Le lien est enregistré une seule fois pour toutes les activités de la séquence. En classe, un bouton **Pearltrees ↗** en haut à droite ouvre la collection dans un nouvel onglet ; pour une collection privée ou passée par l'ENT, connectez-vous d'abord à Pearltrees sur le poste.
+
 ## Au quotidien
 
 - Les modifications sont envoyées à GitHub environ 4 secondes après la dernière frappe, et aussi quand vous changez d'onglet.
