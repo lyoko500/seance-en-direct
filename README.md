@@ -47,6 +47,16 @@ Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Prépare
 
 Une fiche qui ne suit pas le gabarit donne deux phases : la fiche entière à compléter, puis sa correction.
 
+### Classes et demi-groupes
+
+Dans **Préparer**, bloc **Classe**, ajoutez vos classes (par exemple `5e1`, `3e2`). Chaque classe garde sa propre séance et l'endroit où elle s'est arrêtée.
+
+- Cochez **En demi-groupes (une semaine sur deux)** pour une classe vue en deux groupes : « 3e2 · G1 » et « 3e2 · G2 » ont chacun leur progression. La mention **son tour** désigne le groupe venu le moins récemment, ce qui reste juste même après les vacances.
+- Choisissez la classe avant de lancer : la séance et l'heure à reprendre s'affichent toutes seules. Sous chaque classe, on voit où elle en est et la date de la dernière séance.
+- Une nouvelle classe du même niveau reprend la séance affichée, au début. Pour un autre niveau, le choix des fiches s'ouvre sur le dossier du niveau.
+- Quand une activité est terminée, l'application propose **Préparer la suivante** (Activité 1 → Activité 2, dans la même séquence).
+- **Sans classe** permet de préparer une séance libre sans toucher à la progression des classes.
+
 ### Séance sur plusieurs heures de cours
 
 Le champ **Heure de cours (min)** (55 par défaut) fixe la durée d'une heure. Quand la séance est plus longue, elle est découpée en « Heure 1 », « Heure 2 »…, sans couper une phase.

@@ -268,6 +268,15 @@ kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line
 .fw-part + .fw-part { margin-top: 1em; }
 .fw-part-title { margin: 0; font-size: clamp(1rem, 1.5vw, 1.35rem); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .main-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cls-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cls { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; font: 600 0.95rem/1.25 var(--f-text); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+.cls small { font-weight: 400; font-size: 0.78rem; color: var(--muted); }
+.cls[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.cls .turn { color: var(--good); font-weight: 700; }
+.cls-group { display: inline-flex; gap: 4px; align-items: stretch; }
+.cls-add { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-top: 12px; }
+.cls-add .field input { width: 9rem; }
+.cls-next { margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--sunk); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .picker-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .picker-head h3 { margin: 0; }
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; font-size: 0.92rem; color: var(--muted); }
@@ -367,6 +376,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   <section id="view-preparer" class="view" aria-labelledby="tab-preparer">
     <div class="prep">
       <div class="main-col">
+      <div class="panel" id="classes"></div>
       <div class="panel" id="picker"></div>
       <div class="panel">
         <div class="seance-head">
@@ -480,7 +490,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
   // Version de l'application : à changer à chaque modification publiée.
-  const APP_VERSION = '2026-12-05 07:48';
+  const APP_VERSION = '2026-12-05 14:21';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction', fiche: 'Partie de fiche' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
@@ -572,6 +582,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   let saved = store.get('saved', []);
   let history = store.get('history', null) || [EXAMPLE_HISTORY];
   let settings = Object.assign({ sound: true, auto: false }, store.get('settings', {}));
+  if (settings.cur && settings.prog && settings.prog[settings.cur]) settings.prog[settings.cur].seance = seance; // la copie « seance » est la plus récente
   let run = store.get('run', null);
   if (run && !run.id) run.id = uid();
   let bilanSel = 0;
@@ -678,6 +689,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const again = inflight[doc].again; inflight[doc] = null; if (again) flush(doc);
   }
   function persist(key) {
+    if (key === 'seance' && settings.cur && clsProg(settings.cur)) { clsProg(settings.cur).seance = seance; store.set('settings', settings); }
     store.set(key, { seance, settings, saved, history }[key]);
     if (cloud.mode === 'github') { if (!cloud.ghReady) return; clearTimeout(timers.gh); timers.gh = setTimeout(() => { timers.gh = null; flush('gh'); }, 4000); return; }
     if (!cloud.db) return;
@@ -735,6 +747,97 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   }
 
   // ——— Moteur du chrono (basé sur l'horloge, donc juste même si l'onglet est en arrière-plan) ———
+  // ——— Classes et demi-groupes : chacun a sa séance et son point de reprise ———
+  // settings.classes = [{ id, name, halves }] ; settings.prog[clé] = { seance, last, done: [fiches] } ; clé = id ou id:1 / id:2.
+  const clsKeys = (c) => (c.halves ? [c.id + ':1', c.id + ':2'] : [c.id]);
+  const clsProg = (key) => { if (!key) return null; settings.prog = settings.prog || {}; return settings.prog[key] || (settings.prog[key] = { seance: null, last: 0, done: [] }); };
+  function clsLabel(key) {
+    const [id, g] = String(key || '').split(':'); const c = (settings.classes || []).find((x) => x.id === id);
+    return c ? c.name + (g ? ` · groupe ${g}` : '') : '';
+  }
+  const clsLevel = (name) => { const m = String(name).match(/^\s*(\d)/); return m ? m[1] : ''; };
+  const ficheLevel = (path) => { const m = String(path || '').split('/')[1]; return m ? (m.match(/^(\d)/) || [])[1] || '' : ''; };
+  function linkCls() { // après un chargement : la séance affichée est celle de la classe choisie
+    const pr = settings.cur && (settings.classes || []).some((c) => clsKeys(c).includes(settings.cur)) ? clsProg(settings.cur) : null;
+    if (!pr) { settings.cur = ''; return; }
+    if (pr.seance) { seance = pr.seance; seance.phases = (seance.phases || []).map(normPhase); } else pr.seance = seance;
+  }
+  function selectCls(key) {
+    if (key === (settings.cur || '')) return;
+    if (settings.cur && clsProg(settings.cur)) clsProg(settings.cur).seance = seance;
+    settings.cur = key;
+    if (!key) { seance = JSON.parse(JSON.stringify(seance)); seance.phases = seance.phases.map(normPhase); } // séance libre : une copie, pour ne pas modifier celle de la classe
+    if (key) {
+      const pr = clsProg(key);
+      if (pr.seance) { seance = pr.seance; seance.phases = seance.phases.map(normPhase); }
+      else {
+        const lvl = clsLevel(clsLabel(key));
+        // Nouvelle classe : même séance que la précédente si c'est le même niveau, reprise au début ; sinon on ouvre le dossier du niveau.
+        if (seance.fiche && (!lvl || ficheLevel(seance.fiche) === lvl)) { seance = JSON.parse(JSON.stringify(seance)); seance.resume = 0; seance.breaks = []; }
+        else { seance = fromTemplate(TEMPLATES[0]); seance.slot = +settings.hourLen || 55; }
+        pr.seance = seance;
+        if (lvl && fichesCache) { const d = [...new Set(fichesCache.map((f) => f.split('/')[1]))].find((x) => ficheLevel('x/' + x) === lvl); if (d) { pickPath = [d]; store.set('pickPath', pickPath); } }
+      }
+    }
+    persist('settings'); saveSeance();
+    if (run && !run.startedAt) { run = runForNext(); saveRun(); }
+    renderPrep();
+  }
+  function renderClasses() {
+    const box = $('#classes'), list = settings.classes || [];
+    const ago = (t) => (t ? dateFr(t) : 'pas encore');
+    const where = (key) => { const sc = (settings.prog || {})[key] && settings.prog[key].seance; if (!sc) return 'à préparer'; const f = sc.fiche ? ficheShort(sc.fiche) : sc.name; const hr = hoursOf(sc); return hr.hours.length > 1 && hr.next ? `${f} · heure ${hr.next.n}/${hr.hours.length}` : f; };
+    const btn = (key, label, extra) => h('button', { class: 'cls', 'aria-pressed': String((settings.cur || '') === key), onclick: () => selectCls(key) },
+      h('span', null, label, extra || null), key ? h('small', { text: where(key) }) : h('small', { text: 'séance libre' }), key ? h('small', { text: `dernière fois : ${ago((settings.prog || {})[key] && settings.prog[key].last)}` }) : null);
+    const row = h('div', { class: 'cls-row' }, list.map((c) => {
+      if (!c.halves) return btn(c.id, c.name);
+      const [k1, k2] = clsKeys(c), l1 = ((settings.prog || {})[k1] || {}).last || 0, l2 = ((settings.prog || {})[k2] || {}).last || 0;
+      const turn = l1 || l2 ? (l1 <= l2 ? k1 : k2) : ''; // le groupe venu le moins récemment
+      return h('span', { class: 'cls-group' }, [k1, k2].map((k, j) => btn(k, `${c.name} · G${j + 1}`, k === turn ? h('span', { class: 'turn', text: ' · son tour' }) : null)));
+    }), btn('', 'Sans classe'));
+    const name = h('input', { type: 'text', id: 'cls-name', autocomplete: 'off', placeholder: 'ex. 3e2' });
+    const halves = h('input', { type: 'checkbox', id: 'cls-halves' });
+    const add = h('form', { class: 'cls-add' },
+      h('label', { class: 'field' }, h('span', { text: 'Nouvelle classe' }), name),
+      h('label', { class: 'check' }, halves, ' En demi-groupes (une semaine sur deux)'),
+      h('button', { class: 'btn small', type: 'submit', text: 'Ajouter' }));
+    add.addEventListener('submit', (e) => {
+      e.preventDefault(); const n = name.value.trim(); if (!n) return;
+      settings.classes = [...list, { id: uid(), name: n, halves: halves.checked }]; persist('settings');
+      const c = settings.classes[settings.classes.length - 1]; selectCls(clsKeys(c)[0]);
+    });
+    const cur = list.find((c) => clsKeys(c).includes(settings.cur));
+    const del = cur ? h('button', { class: 'btn small ghost', text: `Retirer ${cur.name}`, onclick: () => {
+      if (!confirm(`Retirer la classe ${cur.name} et sa progression ?`)) return;
+      clsKeys(cur).forEach((k) => delete settings.prog[k]);
+      settings.classes = list.filter((c) => c !== cur); settings.cur = ''; persist('settings'); renderPrep();
+    } }) : null;
+    const next = settings.cur ? nextBanner(settings.cur) : null;
+    box.replaceChildren(...[h('div', { class: 'picker-head' }, h('h3', { text: 'Classe' }), del),
+      list.length ? null : h('p', { class: 'hint', text: 'Ajoutez vos classes : chacune garde sa séance et l’endroit où elle s’est arrêtée. Pour une classe vue en demi-groupes, cochez la case : chaque groupe a sa propre progression.' }),
+      row, next, add].filter(Boolean));
+  }
+  // Nom court d'une fiche : « S3 · Activité 1 » (dossiers), sinon le nom du fichier
+  function ficheShort(path) {
+    const f = String(path || '').split('/').slice(2, -1).map((x) => x.normalize('NFC'));
+    if (!f.length) return fileLabel(path);
+    return [(f[0].match(/^S\d+/) || [f[0]])[0], ...f.slice(1)].join(' · ');
+  }
+  // Fiche suivante dans le même dossier de séquence (Activité 1 → Activité 2…)
+  function nextFiche(path) {
+    if (!fichesCache || !path) return null;
+    const seq = path.split('/').slice(0, 3).join('/') + '/';
+    const list = fichesCache.filter((f) => f.startsWith(seq)).sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    const k = list.indexOf(path); return k >= 0 && k < list.length - 1 ? list[k + 1] : null;
+  }
+  function nextBanner(key) {
+    const pr = (settings.prog || {})[key], sc = pr && pr.seance;
+    if (!sc || !sc.fiche || !(pr.done || []).includes(sc.fiche)) return null;
+    const nx = nextFiche(sc.fiche);
+    return h('div', { class: 'cls-next' }, h('span', null, h('b', { text: `${ficheShort(sc.fiche)} terminée.` }), nx ? ` Suivante : ${ficheShort(nx)}.` : ' C’était la dernière activité de la séquence.'),
+      nx ? h('button', { class: 'btn small primary', text: 'Préparer la suivante', onclick: () => useFiche(nx) }) : null);
+  }
+
   // Lien Pearltrees : un par séquence (dossier niveau/séquence de la fiche), sinon propre à la séance.
   const pearlKey = (s) => { const f = s && s.fiche ? s.fiche.split('/') : []; return f.length >= 4 ? f.slice(1, 3).join('/').normalize('NFC') : ''; };
   const pearlOf = (s) => { const k = pearlKey(s), u = k ? (settings.pearl || {})[k] : s && s.pearl; return isHttps(u) ? u.trim() : ''; };
@@ -742,8 +845,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const list = range ? s.phases.slice(range.from, range.to) : s.phases;
     const multi = range && range.total > 1;
     return {
-      id: uid(), pearl: pearlOf(s), src: seanceSrc(s), from: range ? range.from : 0, count: s.phases.length, hour: multi ? range.n : 0, hours: multi ? range.total : 0,
-      name: (s.name || 'Séance') + (multi ? ` · heure ${range.n}/${range.total}` : ''), i: 0, acc: 0, resumedAt: null, startedAt: null, finished: false, warned: false, ended: false,
+      id: uid(), cls: settings.cur || '', pearl: pearlOf(s), src: seanceSrc(s), from: range ? range.from : 0, count: s.phases.length, hour: multi ? range.n : 0, hours: multi ? range.total : 0,
+      name: (settings.cur ? clsLabel(settings.cur) + ' · ' : '') + (s.name || 'Séance') + (multi ? ` · heure ${range.n}/${range.total}` : ''), i: 0, acc: 0, resumedAt: null, startedAt: null, finished: false, warned: false, ended: false,
       phases: list.map((p0) => {
         const p = normPhase(p0);
         const base = { name: p.name || 'Phase', color: p.color, planned: Math.round(p.min * 60), target: Math.round(p.min * 60), real: 0, kind: p.kind };
@@ -813,18 +916,27 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     if (!run || !run.startedAt || run.count == null) return;
     const p = run.phases[run.i], doneCur = p.real >= p.target * 0.8; // phase en cours presque finie : on reprend à la suivante
     const last = run.i === run.phases.length - 1;
-    let at = run.from + run.i + (doneCur || (last && run.ended) ? 1 : 0);
-    if (at >= run.count) at = 0; // séance finie : la prochaine fois, on repart du début
+    let at = run.from + run.i + (doneCur || (last && run.ended) ? 1 : 0), complete = false;
+    if (at >= run.count) { at = 0; complete = true; } // séance finie : la prochaine fois, on repart du début
     run.next = at;
-    pendingResume = { src: run.src, at, from: run.from };
+    pendingResume = { src: run.src, at, from: run.from, cls: run.cls || '', complete, when: run.startedAt };
     applyResume();
   }
   function applyResume() {
-    if (!pendingResume || seanceSrc(seance) !== pendingResume.src) return;
-    const { at, from } = pendingResume;
-    seance.resume = Math.min(at, seance.phases.length);
-    seance.breaks = at > 0 ? [...(seance.breaks || []).filter((b) => b < from), from].filter((b) => b > 0) : [];
-    saveSeance();
+    if (!pendingResume) return;
+    const { at, from, cls, complete, when, src } = pendingResume;
+    const known = cls && (settings.classes || []).some((c) => clsKeys(c).includes(cls));
+    const pr = known ? clsProg(cls) : null;
+    const target = pr ? pr.seance : seance;
+    if (pr) {
+      pr.last = Math.max(pr.last || 0, when || Date.now());
+      if (complete && src && src.startsWith('fiches/')) pr.done = [...new Set([...(pr.done || []), src])];
+      persist('settings');
+    }
+    if (!target || seanceSrc(target) !== src) return;
+    target.resume = Math.min(at, target.phases.length);
+    target.breaks = at > 0 ? [...(target.breaks || []).filter((b) => b < from), from].filter((b) => b > 0) : [];
+    if (target === seance) saveSeance(); else persist('settings');
   }
   function finish(quiet) {
     if (!run) return;
@@ -1141,7 +1253,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   }
   function renderPrep() {
     $('#seance-name').value = seance.name; $('#slot').value = seance.slot || 55;
-    renderBudget(); renderPhases(); renderSaved(); renderPicker(); renderPearl();
+    renderClasses(); renderBudget(); renderPhases(); renderSaved(); renderPicker(); renderPearl();
     $('#launch-note').hidden = !(run && run.startedAt && !run.finished);
   }
   function renderPearl() {
@@ -1821,7 +1933,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   const dirLabel = (d) => d.normalize('NFC').replace(/^(\d)\s*[èe]me$/i, '$1e');
   const countFiles = (n) => n.files.length + [...n.dirs.values()].reduce((a, d) => a + countFiles(d), 0);
   async function loadFiches(force) {
-    if (!fichesCache || force) fichesCache = await ghListFiches();
+    if (!fichesCache || force) { fichesCache = await ghListFiches(); setTimeout(renderClasses); }
     return fichesCache;
   }
   async function renderPicker(force) {
@@ -2122,6 +2234,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   function applyBundle(s, savedItems, historyItems) {
     if (s && s.seance) { seance = JSON.parse(JSON.stringify(s.seance)); seance.phases = (seance.phases || []).map(normPhase); store.set('seance', seance); }
     if (s && s.settings) { settings = Object.assign({ sound: true, auto: false }, s.settings); store.set('settings', settings); $('#opt-sound').checked = settings.sound; $('#opt-auto').checked = settings.auto; }
+    linkCls();
     if (Array.isArray(savedItems)) { saved = JSON.parse(JSON.stringify(savedItems)); store.set('saved', saved); }
     if (Array.isArray(historyItems)) { history = JSON.parse(JSON.stringify(historyItems)); if (!history.length) history = [EXAMPLE_HISTORY]; store.set('history', history); }
     if (view === 'preparer') renderPrep();
@@ -2203,6 +2316,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       const s = st.exists ? st.data() : null, v = sv.exists ? sv.data() : null, hh = hi.exists ? hi.data() : null;
       if (s && s.seance) { seance = JSON.parse(JSON.stringify(s.seance)); seance.phases = (seance.phases || []).map(normPhase); store.set('seance', seance); }
       if (s && s.settings) { settings = Object.assign({ sound: true, auto: false }, s.settings); store.set('settings', settings); $('#opt-sound').checked = settings.sound; $('#opt-auto').checked = settings.auto; }
+      linkCls();
       if (v && Array.isArray(v.items)) { saved = JSON.parse(JSON.stringify(v.items)); store.set('saved', saved); }
       if (hh && Array.isArray(hh.items)) { history = JSON.parse(JSON.stringify(hh.items)); store.set('history', history); }
       setSync('ok');
