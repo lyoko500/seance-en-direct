@@ -47,15 +47,17 @@ Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Prépare
 
 Une fiche qui ne suit pas le gabarit donne deux phases : la fiche entière à compléter, puis sa correction.
 
-### Classes et demi-groupes
+### Classes, demi-groupes et emploi du temps Pronote
 
-Dans **Préparer**, bloc **Classe**, ajoutez vos classes (par exemple `5e1`, `3e2`). Chaque classe garde sa propre séance et l'endroit où elle s'est arrêtée.
+Dans **Préparer**, bloc **Classe**, chaque classe garde sa propre séance et l'endroit où elle s'est arrêtée.
 
-- Cochez **En demi-groupes (une semaine sur deux)** pour une classe vue en deux groupes : « 3e2 · G1 » et « 3e2 · G2 » ont chacun leur progression. La mention **son tour** désigne le groupe venu le moins récemment, ce qui reste juste même après les vacances.
-- Choisissez la classe avant de lancer : la séance et l'heure à reprendre s'affichent toutes seules. Sous chaque classe, on voit où elle en est et la date de la dernière séance.
-- Une nouvelle classe du même niveau reprend la séance affichée, au début. Pour un autre niveau, le choix des fiches s'ouvre sur le dossier du niveau.
+- **Depuis Pronote** : le service du Mac relit votre emploi du temps Pronote toutes les 30 minutes et l'enregistre dans `edt.json` du dépôt privé. Il ne garde que l'horaire, la classe, le groupe et la salle des cours de technologie, sans les cours annulés. Le bouton **Ajouter mes classes** crée les classes qui y figurent.
+- **À l'heure du cours**, la bonne classe, et le bon demi-groupe, sont choisis tout seuls (dès 10 minutes avant le début). Rien ne change pendant qu'une séance est en cours, et vous pouvez toujours choisir une autre classe à la main.
+- **Demi-groupes** : une classe vue aussi en demi-groupes a une seule progression. Choisissez *Classe entière*, *Groupe 1* ou *Groupe 2*. Quand les deux groupes passent le même jour, le second repart du même point que le premier ; ensuite, la classe continue là où le second s'est arrêté.
+- Sous chaque classe : où elle en est et son prochain cours.
 - Quand une activité est terminée, l'application propose **Préparer la suivante** (Activité 1 → Activité 2, dans la même séquence).
 - **Sans classe** permet de préparer une séance libre sans toucher à la progression des classes.
+- Le lien Pronote est rangé dans le Trousseau du Mac (service `seance-en-direct-pronote`), jamais dans un dépôt. Si vous le régénérez dans Pronote, il faudra le remplacer.
 
 ### Séance sur plusieurs heures de cours
 

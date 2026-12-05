@@ -268,6 +268,9 @@ kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line
 .fw-part + .fw-part { margin-top: 1em; }
 .fw-part-title { margin: 0; font-size: clamp(1rem, 1.5vw, 1.35rem); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .main-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.edt-line { margin: 8px 0 0; font-size: 0.95rem; }
+.grp-row { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.grp-row .btn[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); font-weight: 700; }
 .cls-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .cls { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; font: 600 0.95rem/1.25 var(--f-text); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; cursor: pointer; }
 .cls small { font-weight: 400; font-size: 0.78rem; color: var(--muted); }
@@ -490,7 +493,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
   // Version de l'application : à changer à chaque modification publiée.
-  const APP_VERSION = '2026-12-05 14:21';
+  const APP_VERSION = '2026-12-05 14:52';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction', fiche: 'Partie de fiche' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
@@ -582,6 +585,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   let saved = store.get('saved', []);
   let history = store.get('history', null) || [EXAMPLE_HISTORY];
   let settings = Object.assign({ sound: true, auto: false }, store.get('settings', {}));
+  if (String(settings.cur || '').includes(':')) { const [cid, g] = settings.cur.split(':'); settings.cur = cid; settings.grp = +g || 0; const pr = settings.prog || {}; if (!pr[cid] && pr[settings.cur + ':' + g]) pr[cid] = pr[settings.cur + ':' + g]; }
   if (settings.cur && settings.prog && settings.prog[settings.cur]) settings.prog[settings.cur].seance = seance; // la copie « seance » est la plus récente
   let run = store.get('run', null);
   if (run && !run.id) run.id = uid();
@@ -747,75 +751,138 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   }
 
   // ——— Moteur du chrono (basé sur l'horloge, donc juste même si l'onglet est en arrière-plan) ———
-  // ——— Classes et demi-groupes : chacun a sa séance et son point de reprise ———
-  // settings.classes = [{ id, name, halves }] ; settings.prog[clé] = { seance, last, done: [fiches] } ; clé = id ou id:1 / id:2.
-  const clsKeys = (c) => (c.halves ? [c.id + ':1', c.id + ':2'] : [c.id]);
-  const clsProg = (key) => { if (!key) return null; settings.prog = settings.prog || {}; return settings.prog[key] || (settings.prog[key] = { seance: null, last: 0, done: [] }); };
-  function clsLabel(key) {
-    const [id, g] = String(key || '').split(':'); const c = (settings.classes || []).find((x) => x.id === id);
-    return c ? c.name + (g ? ` · groupe ${g}` : '') : '';
-  }
+  // ——— Classes : chacune a sa séance et son point de reprise ———
+  // settings.classes = [{ id, name, halves }] ; settings.cur = id ; settings.grp = 0 (classe entière), 1 ou 2 (demi-groupe)
+  // settings.prog[id] = { seance, last, done: [fiches], half: { day, g, from } }.
+  // Une seule progression par classe : le 2e demi-groupe d'une même journée repart du même point que le 1er.
+  const clsOf = (id) => (settings.classes || []).find((c) => c.id === id) || null;
+  const clsProg = (id) => { if (!id) return null; settings.prog = settings.prog || {}; return settings.prog[id] || (settings.prog[id] = { seance: null, last: 0, done: [] }); };
+  function clsLabel(id, g) { const c = clsOf(id); return c ? c.name + (c.halves && g ? ` · groupe ${g}` : '') : ''; }
   const clsLevel = (name) => { const m = String(name).match(/^\s*(\d)/); return m ? m[1] : ''; };
   const ficheLevel = (path) => { const m = String(path || '').split('/')[1]; return m ? (m.match(/^(\d)/) || [])[1] || '' : ''; };
+  const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  function migrateCls() { // version précédente : une progression par demi-groupe (id:1, id:2)
+    const pr = settings.prog || {};
+    if (String(settings.cur || '').includes(':')) { const [id, g] = settings.cur.split(':'); settings.cur = id; settings.grp = +g || 0; }
+    (settings.classes || []).forEach((c) => {
+      const a = pr[c.id + ':1'], b = pr[c.id + ':2'];
+      if (!pr[c.id] && (a || b)) pr[c.id] = (a && b) ? ((a.last || 0) >= (b.last || 0) ? a : b) : (a || b);
+      delete pr[c.id + ':1']; delete pr[c.id + ':2'];
+    });
+  }
   function linkCls() { // après un chargement : la séance affichée est celle de la classe choisie
-    const pr = settings.cur && (settings.classes || []).some((c) => clsKeys(c).includes(settings.cur)) ? clsProg(settings.cur) : null;
+    migrateCls();
+    const pr = settings.cur && clsOf(settings.cur) ? clsProg(settings.cur) : null;
     if (!pr) { settings.cur = ''; return; }
     if (pr.seance) { seance = pr.seance; seance.phases = (seance.phases || []).map(normPhase); } else pr.seance = seance;
   }
-  function selectCls(key) {
-    if (key === (settings.cur || '')) return;
-    if (settings.cur && clsProg(settings.cur)) clsProg(settings.cur).seance = seance;
-    settings.cur = key;
-    if (!key) { seance = JSON.parse(JSON.stringify(seance)); seance.phases = seance.phases.map(normPhase); } // séance libre : une copie, pour ne pas modifier celle de la classe
-    if (key) {
-      const pr = clsProg(key);
-      if (pr.seance) { seance = pr.seance; seance.phases = seance.phases.map(normPhase); }
+  // Séance vue pour l'heure à lancer : le 2e demi-groupe du jour reprend là où le 1er avait commencé.
+  function effSeance() {
+    const c = clsOf(settings.cur), g = c && c.halves ? +settings.grp || 0 : 0, pr = g ? clsProg(settings.cur) : null, hf = pr && pr.half;
+    if (!hf || hf.day !== dayKey(Date.now()) || hf.g === g || seanceSrc(seance) !== hf.src) return seance;
+    return Object.assign({}, seance, { resume: hf.from, breaks: (seance.breaks || []).filter((x) => x < hf.from) });
+  }
+  function selectCls(id, g = 0) {
+    const c = clsOf(id); g = c && c.halves ? g : 0;
+    if (id === (settings.cur || '') && g === (+settings.grp || 0)) return;
+    if (id !== (settings.cur || '')) {
+      if (settings.cur && clsOf(settings.cur)) clsProg(settings.cur).seance = seance;
+      settings.cur = id;
+      if (!id) { seance = JSON.parse(JSON.stringify(seance)); seance.phases = seance.phases.map(normPhase); } // séance libre : une copie, pour ne pas modifier celle de la classe
       else {
-        const lvl = clsLevel(clsLabel(key));
-        // Nouvelle classe : même séance que la précédente si c'est le même niveau, reprise au début ; sinon on ouvre le dossier du niveau.
-        if (seance.fiche && (!lvl || ficheLevel(seance.fiche) === lvl)) { seance = JSON.parse(JSON.stringify(seance)); seance.resume = 0; seance.breaks = []; }
-        else { seance = fromTemplate(TEMPLATES[0]); seance.slot = +settings.hourLen || 55; }
-        pr.seance = seance;
-        if (lvl && fichesCache) { const d = [...new Set(fichesCache.map((f) => f.split('/')[1]))].find((x) => ficheLevel('x/' + x) === lvl); if (d) { pickPath = [d]; store.set('pickPath', pickPath); } }
+        const pr = clsProg(id);
+        if (pr.seance) { seance = pr.seance; seance.phases = seance.phases.map(normPhase); }
+        else {
+          const lvl = clsLevel(c.name);
+          // Nouvelle classe : même séance que la précédente si c'est le même niveau, reprise au début ; sinon on ouvre le dossier du niveau.
+          if (seance.fiche && (!lvl || ficheLevel(seance.fiche) === lvl)) { seance = JSON.parse(JSON.stringify(seance)); seance.resume = 0; seance.breaks = []; }
+          else { seance = fromTemplate(TEMPLATES[0]); seance.slot = +settings.hourLen || 55; }
+          pr.seance = seance;
+          if (lvl && fichesCache) { const d = [...new Set(fichesCache.map((f) => f.split('/')[1]))].find((x) => ficheLevel('x/' + x) === lvl); if (d) { pickPath = [d]; store.set('pickPath', pickPath); } }
+        }
       }
     }
+    settings.grp = g;
     persist('settings'); saveSeance();
-    if (run && !run.startedAt) { run = runForNext(); saveRun(); }
-    renderPrep();
+    if (run && !run.startedAt) { run = runForNext(); saveRun(); if (view === 'classe') { contentKey = ''; renderClasse(); } }
+    if (view === 'preparer') renderPrep();
   }
+
+  // ——— Emploi du temps Pronote (edt.json, envoyé par le service du Mac) ———
+  let edt = store.get('edt', null); // { at, courses: [{ s, e, c, g, r }] }
+  const normCls = (x) => String(x || '').replace(/\s+/g, '').toUpperCase();
+  const clsByCode = (code) => (settings.classes || []).find((c) => normCls(c.name) === normCls(code)) || null;
+  const courseGrp = (x) => (x.g === 1 || x.g === 2 ? x.g : 0);
+  const edtList = () => (edt && edt.courses) || [];
+  const courseAt = (t) => edtList().find((x) => Date.parse(x.s) - 10 * 60000 <= t && t < Date.parse(x.e)) || null;
+  const nextCourse = (t, code) => edtList().find((x) => Date.parse(x.s) > t && (!code || normCls(x.c) === normCls(code))) || null;
+  async function loadEdt() {
+    if (cloud.mode !== 'github') return;
+    try {
+      const j = JSON.parse(await (await ghFetchFile('edt.json')).text());
+      if (j && Array.isArray(j.courses)) { edt = { at: Date.now(), courses: j.courses }; store.set('edt', edt); autoPick(); if (view === 'preparer') renderClasses(); }
+    } catch (e) { /* pas encore d'emploi du temps, ou hors ligne : on garde la copie locale */ }
+  }
+  let autoKey = store.get('autoKey', '');
+  function autoPick() { // à l'heure d'un cours, la classe (et le demi-groupe) se choisissent tout seuls, une fois par cours
+    const x = courseAt(Date.now()); if (!x) return;
+    const key = x.s + '|' + x.c + '|' + x.g; if (key === autoKey) return;
+    if (run && run.startedAt && !run.finished) return; // une séance est en cours : on ne change rien
+    const c = clsByCode(x.c); if (!c) return;
+    autoKey = key; store.set('autoKey', key);
+    if (settings.cur !== c.id || (+settings.grp || 0) !== courseGrp(x)) { selectCls(c.id, courseGrp(x)); toast(`Cours de ${clsLabel(c.id, courseGrp(x))} : classe choisie d’après Pronote`); }
+  }
+  const timeFr = (t) => hhmm(new Date(t));
+  const courseText = (x) => `${x.c}${courseGrp(x) ? ` · groupe ${courseGrp(x)}` : ''} · ${timeFr(x.s)} – ${timeFr(x.e)}${x.r ? ` · salle ${x.r}` : ''}`;
+
   function renderClasses() {
-    const box = $('#classes'), list = settings.classes || [];
+    const box = $('#classes'), list = settings.classes || [], now = Date.now();
     const ago = (t) => (t ? dateFr(t) : 'pas encore');
-    const where = (key) => { const sc = (settings.prog || {})[key] && settings.prog[key].seance; if (!sc) return 'à préparer'; const f = sc.fiche ? ficheShort(sc.fiche) : sc.name; const hr = hoursOf(sc); return hr.hours.length > 1 && hr.next ? `${f} · heure ${hr.next.n}/${hr.hours.length}` : f; };
-    const btn = (key, label, extra) => h('button', { class: 'cls', 'aria-pressed': String((settings.cur || '') === key), onclick: () => selectCls(key) },
-      h('span', null, label, extra || null), key ? h('small', { text: where(key) }) : h('small', { text: 'séance libre' }), key ? h('small', { text: `dernière fois : ${ago((settings.prog || {})[key] && settings.prog[key].last)}` }) : null);
-    const row = h('div', { class: 'cls-row' }, list.map((c) => {
-      if (!c.halves) return btn(c.id, c.name);
-      const [k1, k2] = clsKeys(c), l1 = ((settings.prog || {})[k1] || {}).last || 0, l2 = ((settings.prog || {})[k2] || {}).last || 0;
-      const turn = l1 || l2 ? (l1 <= l2 ? k1 : k2) : ''; // le groupe venu le moins récemment
-      return h('span', { class: 'cls-group' }, [k1, k2].map((k, j) => btn(k, `${c.name} · G${j + 1}`, k === turn ? h('span', { class: 'turn', text: ' · son tour' }) : null)));
-    }), btn('', 'Sans classe'));
-    const name = h('input', { type: 'text', id: 'cls-name', autocomplete: 'off', placeholder: 'ex. 3e2' });
+    const where = (id) => { const sc = (settings.prog || {})[id] && settings.prog[id].seance; if (!sc) return 'à préparer'; const f = sc.fiche ? ficheShort(sc.fiche) : sc.name; const hr = hoursOf(sc); return hr.hours.length > 1 && hr.next ? `${f} · heure ${hr.next.n}/${hr.hours.length}` : f; };
+    const btn = (c) => {
+      const nx = c && edt ? nextCourse(now - 50 * 60000, c.name) : null;
+      return h('button', { class: 'cls', 'aria-pressed': String((settings.cur || '') === (c ? c.id : '')), onclick: () => selectCls(c ? c.id : '', c && clsOf(settings.cur) === c ? +settings.grp || 0 : 0) },
+        h('span', { text: c ? c.name : 'Sans classe' }),
+        h('small', { text: c ? where(c.id) : 'séance libre' }),
+        c ? h('small', { text: nx ? `prochain cours : ${dateFr(nx.s)} ${timeFr(nx.s)}` : `dernière fois : ${ago((settings.prog || {})[c.id] && settings.prog[c.id].last)}` }) : null);
+    };
+    const sorted = list.slice().sort((a, b) => (parseInt(b.name, 10) || 0) - (parseInt(a.name, 10) || 0) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
+    const row = h('div', { class: 'cls-row' }, sorted.map(btn), btn(null));
+    const cur = clsOf(settings.cur);
+    const grpRow = cur && cur.halves ? h('div', { class: 'radio-row grp-row', role: 'group', 'aria-label': 'Groupe' },
+      [['Classe entière', 0], ['Groupe 1', 1], ['Groupe 2', 2]].map(([t, g]) => h('button', { class: 'btn small', 'aria-pressed': String((+settings.grp || 0) === g), text: t, onclick: () => selectCls(cur.id, g) }))) : null;
+    // Emploi du temps : cours en ce moment, ou le prochain
+    const live = courseAt(now), nx = live ? null : nextCourse(now);
+    const edtLine = edt ? h('p', { class: 'edt-line' }, live ? h('b', { text: 'Maintenant : ' }) : h('b', { text: 'Prochain cours : ' }),
+      live ? courseText(live) : nx ? `${dateFr(nx.s)} · ${courseText(nx)}` : 'aucun cours prévu') : null;
+    const codes = [...new Set(edtList().map((x) => x.c))].filter((code) => !clsByCode(code));
+    const fromEdt = codes.length ? h('div', { class: 'cls-next' }, h('span', { text: `Pronote : ${plural(codes.length, 'classe')} pas encore dans la liste (${codes.sort().join(', ')}).` }),
+      h('button', { class: 'btn small primary', text: 'Ajouter mes classes', onclick: () => {
+        const add = codes.map((code) => ({ id: uid(), name: code, halves: edtList().some((x) => x.c === code && courseGrp(x)) }));
+        settings.classes = [...list, ...add]; persist('settings'); autoKey = ''; autoPick(); renderPrep(); toast(`${plural(add.length, 'classe')} ajoutée${add.length > 1 ? 's' : ''}`);
+      } })) : null;
+    const name = h('input', { type: 'text', id: 'cls-name', autocomplete: 'off', placeholder: 'ex. 3A' });
     const halves = h('input', { type: 'checkbox', id: 'cls-halves' });
     const add = h('form', { class: 'cls-add' },
       h('label', { class: 'field' }, h('span', { text: 'Nouvelle classe' }), name),
-      h('label', { class: 'check' }, halves, ' En demi-groupes (une semaine sur deux)'),
+      h('label', { class: 'check' }, halves, ' Vue aussi en demi-groupes'),
       h('button', { class: 'btn small', type: 'submit', text: 'Ajouter' }));
     add.addEventListener('submit', (e) => {
       e.preventDefault(); const n = name.value.trim(); if (!n) return;
-      settings.classes = [...list, { id: uid(), name: n, halves: halves.checked }]; persist('settings');
-      const c = settings.classes[settings.classes.length - 1]; selectCls(clsKeys(c)[0]);
+      const c = { id: uid(), name: n, halves: halves.checked };
+      settings.classes = [...list, c]; persist('settings'); selectCls(c.id);
     });
-    const cur = list.find((c) => clsKeys(c).includes(settings.cur));
     const del = cur ? h('button', { class: 'btn small ghost', text: `Retirer ${cur.name}`, onclick: () => {
       if (!confirm(`Retirer la classe ${cur.name} et sa progression ?`)) return;
-      clsKeys(cur).forEach((k) => delete settings.prog[k]);
+      delete settings.prog[cur.id];
       settings.classes = list.filter((c) => c !== cur); settings.cur = ''; persist('settings'); renderPrep();
     } }) : null;
     const next = settings.cur ? nextBanner(settings.cur) : null;
-    box.replaceChildren(...[h('div', { class: 'picker-head' }, h('h3', { text: 'Classe' }), del),
-      list.length ? null : h('p', { class: 'hint', text: 'Ajoutez vos classes : chacune garde sa séance et l’endroit où elle s’est arrêtée. Pour une classe vue en demi-groupes, cochez la case : chaque groupe a sa propre progression.' }),
-      row, next, add].filter(Boolean));
+    const hf = cur && cur.halves && clsProg(cur.id).half;
+    const halfNote = hf && hf.day === dayKey(now) && hf.g !== (+settings.grp || 0) && settings.grp ? h('p', { class: 'hint', text: `Le groupe ${hf.g} est déjà passé aujourd’hui : le groupe ${settings.grp} repart du même point que lui.` }) : null;
+    box.replaceChildren(...[h('div', { class: 'picker-head' }, h('h3', { text: 'Classe' }), del), edtLine,
+      list.length ? null : h('p', { class: 'hint', text: 'Ajoutez vos classes : chacune garde sa séance et l’endroit où elle s’est arrêtée.' }),
+      fromEdt, row, grpRow, halfNote, next, add].filter(Boolean));
   }
   // Nom court d'une fiche : « S3 · Activité 1 » (dossiers), sinon le nom du fichier
   function ficheShort(path) {
@@ -845,8 +912,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const list = range ? s.phases.slice(range.from, range.to) : s.phases;
     const multi = range && range.total > 1;
     return {
-      id: uid(), cls: settings.cur || '', pearl: pearlOf(s), src: seanceSrc(s), from: range ? range.from : 0, count: s.phases.length, hour: multi ? range.n : 0, hours: multi ? range.total : 0,
-      name: (settings.cur ? clsLabel(settings.cur) + ' · ' : '') + (s.name || 'Séance') + (multi ? ` · heure ${range.n}/${range.total}` : ''), i: 0, acc: 0, resumedAt: null, startedAt: null, finished: false, warned: false, ended: false,
+      id: uid(), cls: settings.cur || '', grp: clsOf(settings.cur) && clsOf(settings.cur).halves ? +settings.grp || 0 : 0, pearl: pearlOf(s), src: seanceSrc(s), from: range ? range.from : 0, count: s.phases.length, hour: multi ? range.n : 0, hours: multi ? range.total : 0,
+      name: (settings.cur ? clsLabel(settings.cur, settings.grp) + ' · ' : '') + (s.name || 'Séance') + (multi ? ` · heure ${range.n}/${range.total}` : ''), i: 0, acc: 0, resumedAt: null, startedAt: null, finished: false, warned: false, ended: false,
       phases: list.map((p0) => {
         const p = normPhase(p0);
         const base = { name: p.name || 'Phase', color: p.color, planned: Math.round(p.min * 60), target: Math.round(p.min * 60), real: 0, kind: p.kind };
@@ -919,18 +986,21 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     let at = run.from + run.i + (doneCur || (last && run.ended) ? 1 : 0), complete = false;
     if (at >= run.count) { at = 0; complete = true; } // séance finie : la prochaine fois, on repart du début
     run.next = at;
-    pendingResume = { src: run.src, at, from: run.from, cls: run.cls || '', complete, when: run.startedAt };
+    pendingResume = { src: run.src, at, from: run.from, cls: run.cls || '', grp: run.grp || 0, complete, when: run.startedAt };
     applyResume();
   }
   function applyResume() {
     if (!pendingResume) return;
-    const { at, from, cls, complete, when, src } = pendingResume;
-    const known = cls && (settings.classes || []).some((c) => clsKeys(c).includes(cls));
-    const pr = known ? clsProg(cls) : null;
+    const { at, from, cls, grp, complete, when, src } = pendingResume;
+    const pr = cls && clsOf(cls) ? clsProg(cls) : null;
     const target = pr ? pr.seance : seance;
     if (pr) {
       pr.last = Math.max(pr.last || 0, when || Date.now());
       if (complete && src && src.startsWith('fiches/')) pr.done = [...new Set([...(pr.done || []), src])];
+      // Demi-groupes : le 1er du jour note son point de départ, le 2e repart de là puis fixe la progression de la classe.
+      const day = dayKey(when || Date.now());
+      if (grp && !(pr.half && pr.half.day === day && pr.half.g !== grp)) pr.half = { day, g: grp, from, src };
+      else if (grp) delete pr.half;
       persist('settings');
     }
     if (!target || seanceSrc(target) !== src) return;
@@ -983,7 +1053,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   // ——— Préparer ———
   function renderBudget() {
     const total = seance.phases.reduce((a, p) => a + (+p.min || 0), 0), slot = +seance.slot || 55, scale = Math.max(total, slot);
-    const { hours, at, next } = hoursOf(seance);
+    const { hours, at, next } = hoursOf(effSeance());
     renderToday(hours, at, next);
     if (hours.length > 1) {
       const bar = h('div', { class: 'budget-bar', 'aria-hidden': 'true' }, seance.phases.map((p, i) => h('i', { style: `width:${(+p.min || 0) / total * 100}%;background:var(--${p.color})${hours.some((x) => x.from === i && i) ? ';box-shadow:inset 3px 0 0 var(--surface)' : ''}${i < at ? ';opacity:.4' : ''}` })));
@@ -1199,7 +1269,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   }
   function renderPhases() {
     const ol = $('#phases'); ol.replaceChildren();
-    const { hours, at } = hoursOf(seance), multi = hours.length > 1;
+    const { hours, at } = hoursOf(effSeance()), multi = hours.length > 1;
     seance.phases.forEach((p, i) => {
       const hr = multi && hours.find((x) => x.from === i);
       if (hr) ol.append(h('li', { class: 'hour-sep' + (hr.from === at ? ' next' : ''), 'aria-hidden': 'true', text: `Heure ${hr.n} · ${hr.min} min${hr.done ? ' · faite' : hr.from === at ? ' · la prochaine' : ''}` }));
@@ -1253,7 +1323,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   }
   function renderPrep() {
     $('#seance-name').value = seance.name; $('#slot').value = seance.slot || 55;
-    renderClasses(); renderBudget(); renderPhases(); renderSaved(); renderPicker(); renderPearl();
+    migrateCls(); renderClasses(); renderBudget(); renderPhases(); renderSaved(); renderPicker(); renderPearl();
     $('#launch-note').hidden = !(run && run.startedAt && !run.finished);
   }
   function renderPearl() {
@@ -1291,7 +1361,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     persist('saved'); renderSaved(); toast(k >= 0 ? 'Séance mise à jour' : 'Séance enregistrée');
   });
   function runForNext() {
-    const { hours, next } = hoursOf(seance);
+    const { hours, next } = hoursOf(effSeance());
     return hours.length > 1 && next ? buildRun(seance, { from: next.from, to: next.to, n: next.n, total: hours.length }) : buildRun(seance);
   }
   $('#launch').addEventListener('click', () => { unlockAudio(); run = runForNext(); saveRun(); go('classe'); });
@@ -2226,6 +2296,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   if (!run || (!run.startedAt && !run.finished)) { run = runForNext(); saveRun(); }
   show(location.hash.slice(1));
   tick(); setInterval(tick, 250);
+  autoPick(); setInterval(autoPick, 30000); setInterval(loadEdt, 30 * 60000);
   const onClaude = !!(window.claude && window.claude.use);
   if (gh && !onClaude) initGithub(); else initCloud();
   renderGh();
@@ -2248,7 +2319,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     cloud.mode = 'github'; cloud.ghReady = false; setSync('loading');
     try {
       const data = await ghLoad();
-      if (data) { applyBundle(data, data.saved, data.history); cloud.ghReady = true; setSync('ok'); toast('Séances chargées depuis GitHub'); }
+      if (data) { applyBundle(data, data.saved, data.history); cloud.ghReady = true; setSync('ok'); toast('Séances chargées depuis GitHub'); loadEdt(); }
       else { await ghSave(); cloud.ghReady = true; setSync('ok'); toast('Premier enregistrement dans GitHub effectué'); }
     } catch (e) { setSync(e && e.status ? 'error' : 'slow'); toast(ghMessage(e)); }
     renderGh();
