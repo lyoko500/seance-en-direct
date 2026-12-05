@@ -140,6 +140,13 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); flex
 .budget-text { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; font-size: 0.95rem; }
 .budget-text b.over { color: var(--over); }
 .budget-text b.ok { color: var(--good); }
+.hour-sep { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 0.9rem; color: var(--muted); padding: 6px 2px 0; }
+.hour-sep::after { content: ""; flex: 1; border-top: 1px dashed var(--line, currentColor); opacity: .5; }
+.hour-sep.next { color: var(--fg); }
+.phase.done { opacity: .55; }
+.field.inline { flex-direction: row; align-items: center; gap: 8px; }
+.field.inline select { max-width: 16rem; }
+.today { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--sunk); font-size: 0.95rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -364,7 +371,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       <div class="panel">
         <div class="seance-head">
           <label class="field"><span>Nom de la séance</span><input type="text" id="seance-name" autocomplete="off"></label>
-          <label class="field"><span>Créneau (min)</span><input type="number" id="slot" min="5" max="240" step="5"></label>
+          <label class="field"><span>Heure de cours (min)</span><input type="number" id="slot" min="5" max="240" step="5"></label>
         </div>
         <div class="pearl-row" id="pearl-row"></div>
         <div class="budget" id="budget"></div>
@@ -372,10 +379,12 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         <div class="actions">
           <button class="btn" id="add-phase">+ Ajouter une phase</button>
           <span style="flex:1"></span>
+          <label class="field inline" id="start-wrap" hidden><span>Commencer à</span><select id="start-at"></select></label>
           <button class="btn" id="save-seance">Enregistrer</button>
           <button class="btn primary" id="launch">Lancer en classe →</button>
         </div>
         <p class="hint">Choisissez une fiche ci-dessus : le déroulé se construit tout seul (mise en situation, activités, corrections, synthèse), avec les durées indiquées dans la fiche. Vous pouvez ensuite ajuster chaque phase. Une phase <b>Activité</b> affiche ses questions aux élèves. Une phase <b>Correction</b> liée à cette activité affiche ensuite vos réponses écrites, ou le fichier de correction que vous avez joint.</p>
+        <p class="today" id="today" hidden></p>
         <p class="hint" id="launch-note" hidden>Lancer remplace la séance en cours dans la vue « En classe ».</p>
       </div>
       </div>
@@ -471,7 +480,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
   // Version de l'application : à changer à chaque modification publiée.
-  const APP_VERSION = '2026-12-04 16:42';
+  const APP_VERSION = '2026-12-05 07:48';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction', fiche: 'Partie de fiche' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
@@ -675,7 +684,23 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const doc = LOCAL_KEY[key]; clearTimeout(timers[doc]); timers[doc] = setTimeout(() => flush(doc), 800);
   }
   const saveSeance = () => persist('seance');
-  const saveRun = () => store.set('run', run);
+  const saveRun = () => { if (run) run.touched = Date.now(); store.set('run', run); };
+
+  // ——— Séance sur plusieurs heures de cours ———
+  // Les phases sont regroupées par heure de cours (créneau), sans couper une phase ; la reprise (seance.resume) force une coupure.
+  const seanceSrc = (s) => (s && (s.fiche || s.name)) || '';
+  function hoursOf(s) {
+    const slot = +s.slot || 55, at = Math.min(Math.max(0, +s.resume || 0), s.phases.length);
+    const cuts = new Set((s.breaks || []).filter((b) => b > 0 && b < at)); // débuts réels des heures déjà faites
+    const hours = []; let cur = null;
+    s.phases.forEach((p, i) => {
+      const m = +p.min || 0;
+      if (!cur || i === at || cuts.has(i) || (i > at || !cuts.size) && (cur.min + m > slot && cur.to > cur.from)) { cur = { from: i, to: i, min: 0 }; hours.push(cur); }
+      cur.to = i + 1; cur.min += m;
+    });
+    hours.forEach((x, k) => { x.n = k + 1; x.done = x.to <= at; });
+    return { hours, at, next: hours.find((x) => x.from === at) || null };
+  }
 
   // ——— Formats ———
   const pad = (n) => String(n).padStart(2, '0');
@@ -713,10 +738,13 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   // Lien Pearltrees : un par séquence (dossier niveau/séquence de la fiche), sinon propre à la séance.
   const pearlKey = (s) => { const f = s && s.fiche ? s.fiche.split('/') : []; return f.length >= 4 ? f.slice(1, 3).join('/').normalize('NFC') : ''; };
   const pearlOf = (s) => { const k = pearlKey(s), u = k ? (settings.pearl || {})[k] : s && s.pearl; return isHttps(u) ? u.trim() : ''; };
-  function buildRun(s) {
+  function buildRun(s, range) {
+    const list = range ? s.phases.slice(range.from, range.to) : s.phases;
+    const multi = range && range.total > 1;
     return {
-      id: uid(), pearl: pearlOf(s), name: s.name || 'Séance', i: 0, acc: 0, resumedAt: null, startedAt: null, finished: false, warned: false, ended: false,
-      phases: s.phases.map((p0) => {
+      id: uid(), pearl: pearlOf(s), src: seanceSrc(s), from: range ? range.from : 0, count: s.phases.length, hour: multi ? range.n : 0, hours: multi ? range.total : 0,
+      name: (s.name || 'Séance') + (multi ? ` · heure ${range.n}/${range.total}` : ''), i: 0, acc: 0, resumedAt: null, startedAt: null, finished: false, warned: false, ended: false,
+      phases: list.map((p0) => {
         const p = normPhase(p0);
         const base = { name: p.name || 'Phase', color: p.color, planned: Math.round(p.min * 60), target: Math.round(p.min * 60), real: 0, kind: p.kind };
         if (p.kind === 'activite') { base.questions = p.questions.filter((q) => q.q.trim()).map((q) => ({ q: q.q })); if (p.corr === 'fiche' && p.fiche) base.fiche = p.fiche; }
@@ -751,7 +779,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     if (!run || run.finished) return;
     unlockAudio();
     run.phases[run.i].real = Math.round(elapsed() / 1000);
-    if (run.i >= run.phases.length - 1) return finish();
+    if (run.i >= run.phases.length - 1) { run.ended = true; return finish(); }
     const running = !!run.resumedAt;
     run.i++; run.acc = 0; run.resumedAt = running ? Date.now() : null; run.warned = false; run.ended = false;
     saveRun(); renderClasse();
@@ -780,10 +808,29 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     else p.open[which] = !p.open[which];
     saveRun(); renderClasse();
   }
-  function finish() {
+  let pendingResume = null; // reprise à réappliquer si la séance est rechargée depuis GitHub juste après
+  function rememberResume() {
+    if (!run || !run.startedAt || run.count == null) return;
+    const p = run.phases[run.i], doneCur = p.real >= p.target * 0.8; // phase en cours presque finie : on reprend à la suivante
+    const last = run.i === run.phases.length - 1;
+    let at = run.from + run.i + (doneCur || (last && run.ended) ? 1 : 0);
+    if (at >= run.count) at = 0; // séance finie : la prochaine fois, on repart du début
+    run.next = at;
+    pendingResume = { src: run.src, at, from: run.from };
+    applyResume();
+  }
+  function applyResume() {
+    if (!pendingResume || seanceSrc(seance) !== pendingResume.src) return;
+    const { at, from } = pendingResume;
+    seance.resume = Math.min(at, seance.phases.length);
+    seance.breaks = at > 0 ? [...(seance.breaks || []).filter((b) => b < from), from].filter((b) => b > 0) : [];
+    saveSeance();
+  }
+  function finish(quiet) {
     if (!run) return;
     if (!run.finished) {
       run.phases[run.i].real = Math.round(elapsed() / 1000);
+      rememberResume();
       run.finished = true; run.resumedAt = null;
       if (run.startedAt) {
         history = history.filter((x) => !x.example);
@@ -791,7 +838,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         history = history.slice(0, 20); persist('history'); bilanSel = 0;
       }
     }
-    keepAwake(false); saveRun(); go('bilan');
+    keepAwake(false); saveRun(); if (!quiet) go('bilan');
   }
   function tick() {
     $('#clock').textContent = hhmm(new Date()).replace(' h ', ':');
@@ -824,11 +871,33 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   // ——— Préparer ———
   function renderBudget() {
     const total = seance.phases.reduce((a, p) => a + (+p.min || 0), 0), slot = +seance.slot || 55, scale = Math.max(total, slot);
+    const { hours, at, next } = hoursOf(seance);
+    renderToday(hours, at, next);
+    if (hours.length > 1) {
+      const bar = h('div', { class: 'budget-bar', 'aria-hidden': 'true' }, seance.phases.map((p, i) => h('i', { style: `width:${(+p.min || 0) / total * 100}%;background:var(--${p.color})${hours.some((x) => x.from === i && i) ? ';box-shadow:inset 3px 0 0 var(--surface)' : ''}${i < at ? ';opacity:.4' : ''}` })));
+      const long = seance.phases.find((p) => (+p.min || 0) > slot);
+      const verdict = long ? h('b', { class: 'over', text: `« ${long.name} » dépasse une heure de cours` }) : h('b', { class: 'ok', text: `Sur ${hours.length} heures de cours` });
+      $('#budget').replaceChildren(bar, h('div', { class: 'budget-text' }, h('span', null, 'Total ', h('b', { class: 'num', text: `${total} min` }), ` · heures de ${slot} min`), verdict));
+      return;
+    }
     const bar = h('div', { class: 'budget-bar', 'aria-hidden': 'true' }, seance.phases.map((p) => h('i', { style: `width:${(+p.min || 0) / scale * 100}%;background:var(--${p.color})` })));
     const diff = total - slot;
     const verdict = diff > 0 ? h('b', { class: 'over', text: `${diff} min de trop` }) : diff < 0 ? h('b', { class: 'ok', text: `${-diff} min de marge` }) : h('b', { class: 'ok', text: 'Pile le créneau' });
     $('#budget').replaceChildren(bar, h('div', { class: 'budget-text' }, h('span', null, 'Total ', h('b', { class: 'num', text: `${total} min` }), ` sur ${slot} min`), verdict));
   }
+  function renderToday(hours, at, next) {
+    const today = $('#today'), wrap = $('#start-wrap'), sel = $('#start-at'), multi = hours.length > 1;
+    wrap.hidden = today.hidden = !multi;
+    $('#launch').textContent = multi && next ? `Lancer l’heure ${next.n} sur ${hours.length} →` : 'Lancer en classe →';
+    if (!multi) return;
+    sel.replaceChildren(...seance.phases.map((p, i) => h('option', { value: String(i), text: `${i + 1}. ${p.name}` })));
+    sel.value = String(Math.min(at, seance.phases.length - 1));
+    const a = seance.phases[next.from], b = seance.phases[next.to - 1];
+    today.replaceChildren(h('b', { text: at > 0 ? `Reprise : heure ${next.n} sur ${hours.length}` : `Heure 1 sur ${hours.length}` }),
+      ` · de « ${a.name} » ${next.to - next.from > 1 ? `à « ${b.name} » ` : ''}(${next.min} min).`,
+      next.n < hours.length ? ' À la fin de l’heure, cliquez sur Terminer : la prochaine fois, la séance reprendra au bon endroit.' : ' C’est la dernière heure de cette séance.');
+  }
+  $('#start-at').addEventListener('change', (e) => { seance.resume = +e.target.value; seance.breaks = (seance.breaks || []).filter((b) => b < seance.resume); saveSeance(); renderPhases(); renderBudget(); });
   const activities = () => seance.phases.filter(isSource);
   const rerender = () => { saveSeance(); renderPhases(); renderBudget(); };
 
@@ -1018,7 +1087,10 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   }
   function renderPhases() {
     const ol = $('#phases'); ol.replaceChildren();
+    const { hours, at } = hoursOf(seance), multi = hours.length > 1;
     seance.phases.forEach((p, i) => {
+      const hr = multi && hours.find((x) => x.from === i);
+      if (hr) ol.append(h('li', { class: 'hour-sep' + (hr.from === at ? ' next' : ''), 'aria-hidden': 'true', text: `Heure ${hr.n} · ${hr.min} min${hr.done ? ' · faite' : hr.from === at ? ' · la prochaine' : ''}` }));
       const name = h('input', { type: 'text', class: 'pname', id: 'pn-' + p.id, 'aria-label': `Nom de la phase ${i + 1}`, autocomplete: 'off' }); name.value = p.name;
       name.addEventListener('input', () => { p.name = name.value; saveSeance(); });
       name.addEventListener('change', () => renderPhases());
@@ -1032,7 +1104,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         rerender();
       });
       const dur = h('input', { type: 'number', id: 'pd-' + p.id, min: '1', max: '240', step: '1', 'aria-label': `Durée de la phase ${i + 1} en minutes` }); dur.value = p.min;
-      dur.addEventListener('input', () => { const v = Math.round(+dur.value); if (v >= 1) { p.min = v; saveSeance(); renderBudget(); } });
+      dur.addEventListener('input', () => { const v = Math.round(+dur.value); if (v >= 1) { p.min = v; saveSeance(); renderBudget(); clearTimeout(renderPhases.t); renderPhases.t = setTimeout(() => { if (document.activeElement !== dur) renderPhases(); }, 0); } });
+      dur.addEventListener('change', () => renderPhases());
       const move = (d) => { const j = i + d; if (j < 0 || j >= seance.phases.length) return; [seance.phases[i], seance.phases[j]] = [seance.phases[j], seance.phases[i]]; rerender(); };
 
       const main = h('div', { class: 'phase-main' },
@@ -1051,7 +1124,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
           h('div', { class: 'detail-body' }, p.kind === 'fiche' ? ficheBody(p) : p.kind === 'activite' ? activityBody(p) : p.kind === 'situation' ? situationBody(p) : correctionBody(p)));
         detail.addEventListener('toggle', () => { if (detail.open) openDetails.add(p.id); else openDetails.delete(p.id); });
       }
-      ol.append(h('li', { class: 'phase' }, main, detail));
+      ol.append(h('li', { class: 'phase' + (multi && i < at ? ' done' : '') }, main, detail));
     });
   }
   function renderSaved() {
@@ -1093,7 +1166,8 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     $('#pearl-row').replaceChildren(h('label', { class: 'field' }, h('span', { text: k ? 'Collection Pearltrees de la séquence' : 'Collection Pearltrees' }), inp), msg);
   }
   $('#seance-name').addEventListener('input', (e) => { seance.name = e.target.value; saveSeance(); });
-  $('#slot').addEventListener('input', (e) => { const v = Math.round(+e.target.value); if (v >= 5) { seance.slot = v; saveSeance(); renderBudget(); } });
+  $('#slot').addEventListener('input', (e) => { const v = Math.round(+e.target.value); if (v >= 5) { seance.slot = v; settings.hourLen = v; persist('settings'); saveSeance(); renderBudget(); } });
+  $('#slot').addEventListener('change', () => renderPhases());
   $('#add-phase').addEventListener('click', () => {
     const p = normPhase({ id: uid(), name: 'Nouvelle phase', min: 5, color: COLORS[seance.phases.length % COLORS.length] });
     seance.phases.push(p); rerender();
@@ -1104,7 +1178,11 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     if (k >= 0) saved[k] = copy; else saved.unshift(copy);
     persist('saved'); renderSaved(); toast(k >= 0 ? 'Séance mise à jour' : 'Séance enregistrée');
   });
-  $('#launch').addEventListener('click', () => { unlockAudio(); run = buildRun(seance); saveRun(); go('classe'); });
+  function runForNext() {
+    const { hours, next } = hoursOf(seance);
+    return hours.length > 1 && next ? buildRun(seance, { from: next.from, to: next.to, n: next.n, total: hours.length }) : buildRun(seance);
+  }
+  $('#launch').addEventListener('click', () => { unlockAudio(); run = runForNext(); saveRun(); go('classe'); });
   TEMPLATES.forEach((t) => {
     const total = t.phases.reduce((a, p) => a + p[1], 0);
     $('#templates').append(h('li', null, h('button', { class: 'linklike', onclick: () => { seance = fromTemplate(t); saveSeance(); renderPrep(); toast('Modèle chargé'); } },
@@ -1724,7 +1802,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const folders = path.split('/').slice(1, -1).map((x) => x.normalize('NFC'));
     const level = (folders[0] || '').replace(/^(\d)\s*[èe]me$/i, '$1e');
     const name = [level, (folders[1] || '').replace(/^(S\d+)\s*-\s*/, '$1 · '), folders.slice(2).join(' · ')].filter(Boolean).join(' · ') || fileLabel(path);
-    return { name, slot: phases.reduce((a, p) => a + p.min, 0), fiche: path, phases };
+    return { name, slot: +settings.hourLen || 55, resume: 0, fiche: path, phases };
   }
 
   // ——— Choix de la fiche : dossiers par niveau, puis séquence, puis activité ———
@@ -1787,6 +1865,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       const hit = await getFiche(path);
       const plan = planFromFiche(path, hit.model);
       if (!plan.phases.length) { toast('Cette fiche n’a pas de partie reconnue'); return; }
+      if (seance.fiche === path && seance.resume) { plan.resume = Math.min(seance.resume, plan.phases.length - 1); plan.breaks = (seance.breaks || []).filter((b) => b < plan.resume); } // même fiche : on garde l'endroit où reprendre
       seance = plan; saveSeance(); renderPrep();
       toast(`Séance prête : ${plan.phases.length} phases, ${plan.slot} min`);
       const el = $('#phases'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -1864,7 +1943,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   // ——— En classe ———
   function renderClasse() {
     const stage = $('#stage');
-    if (!run) run = buildRun(seance);
+    if (!run) run = runForNext();
     const p = run.phases[run.i], n = run.phases.length;
     const done = run.finished, rem = done ? 0 : remaining(), el = done ? p.real * 1000 : elapsed();
     const running = !!run.resumedAt && !done;
@@ -1881,12 +1960,13 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const pl = $('#st-pearl'), pu = run.pearl || '';
     if (pl.getAttribute('href') !== pu) { if (pu) pl.setAttribute('href', pu); else pl.removeAttribute('href'); }
     pl.hidden = !pu;
-    $('#st-end').textContent = done ? 'Séance terminée' : `Fin prévue à ${hhmm(endAt)}`;
+    $('#st-end').textContent = done ? (run.hours ? 'Heure terminée' : 'Séance terminée') : `Fin prévue à ${hhmm(endAt)}`;
     $('#st-phase').replaceChildren(h('i', { style: `--c:var(--${p.color})` }), p.name);
     $('#st-phase').style.setProperty('--c', `var(--${p.color})`);
     $('#digits').textContent = done ? '00:00' : rem >= 0 ? clock(Math.ceil(rem / 1000)) : '+' + clock(Math.floor(-rem / 1000));
     const nx = run.phases[run.i + 1];
-    $('#st-status').textContent = done ? 'Séance terminée — voir le bilan'
+    const nextName = done && run.hours && run.next > 0 ? (seance.phases[run.next] || {}).name : '';
+    $('#st-status').textContent = done ? (nextName ? `Heure terminée · la prochaine fois, reprise à « ${nextName} »` : 'Séance terminée — voir le bilan')
       : rem <= 0 ? `Temps dépassé · prévu ${human(p.target)}`
       : !run.startedAt ? 'Prêt · appuyez sur Démarrer'
       : !running ? 'En pause'
@@ -2023,7 +2103,15 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   })();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && run && run.resumedAt && !run.finished) keepAwake(true); });
-  if (!run) { run = buildRun(seance); saveRun(); }
+  // Chrono laissé ouvert d'une heure de cours à l'autre (onglet fermé à la sonnerie) : on clôt l'heure sans compter l'absence.
+  if (run && run.startedAt && !run.finished) {
+    const idle = run.resumedAt ? Date.now() - run.resumedAt : Date.now() - (run.touched || run.startedAt);
+    if (idle > (run.resumedAt ? 3 : 8) * 3600 * 1000) {
+      if (run.resumedAt) { run.acc = Math.min(run.acc + idle, run.phases[run.i].target * 1000); run.resumedAt = null; }
+      finish(true);
+    }
+  }
+  if (!run || (!run.startedAt && !run.finished)) { run = runForNext(); saveRun(); }
   show(location.hash.slice(1));
   tick(); setInterval(tick, 250);
   const onClaude = !!(window.claude && window.claude.use);
@@ -2038,7 +2126,9 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     if (Array.isArray(historyItems)) { history = JSON.parse(JSON.stringify(historyItems)); if (!history.length) history = [EXAMPLE_HISTORY]; store.set('history', history); }
     if (view === 'preparer') renderPrep();
     if (view === 'bilan') renderBilan();
-    if (run && !run.startedAt) { run = buildRun(seance); saveRun(); if (view === 'classe') { contentKey = ''; renderClasse(); } }
+    applyResume(); pendingResume = null;
+    if (view === 'preparer') renderPrep();
+    if (run && !run.startedAt) { run = runForNext(); saveRun(); if (view === 'classe') { contentKey = ''; renderClasse(); } }
   }
 
   async function initGithub() {
@@ -2122,7 +2212,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       if (!hh && history.some((x) => !x.example)) flush('history');
       if (view === 'preparer') renderPrep();
       if (view === 'bilan') renderBilan();
-      if (run && !run.startedAt) { run = buildRun(seance); saveRun(); if (view === 'classe') { contentKey = ''; renderClasse(); } }
+      if (run && !run.startedAt) { run = runForNext(); saveRun(); if (view === 'classe') { contentKey = ''; renderClasse(); } }
     } catch (e) { clearTimeout(slow); setSync('error'); }
   }
 })();

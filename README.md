@@ -47,6 +47,16 @@ Sur votre Mac, puis sur le PC de la salle, ouvrez l'application. Dans **Prépare
 
 Une fiche qui ne suit pas le gabarit donne deux phases : la fiche entière à compléter, puis sa correction.
 
+### Séance sur plusieurs heures de cours
+
+Le champ **Heure de cours (min)** (55 par défaut) fixe la durée d'une heure. Quand la séance est plus longue, elle est découpée en « Heure 1 », « Heure 2 »…, sans couper une phase.
+
+- Le bouton devient **Lancer l'heure 1 sur 3 →** : seules les phases de cette heure sont lancées.
+- À la sonnerie, cliquez sur **Terminer**. L'application retient où reprendre : à la phase suivante si la phase en cours était presque finie, sinon à cette phase. Ce point est enregistré dans GitHub, donc retrouvé sur le PC de la salle.
+- La fois suivante, le bouton propose **Lancer l'heure 2 sur 3 →**. Les heures déjà faites sont grisées.
+- Pour repartir d'ailleurs, choisissez la phase dans **Commencer à**.
+- Si l'onglet est resté ouvert avec le chrono en marche, l'heure est close automatiquement à la réouverture, sans compter le temps d'absence.
+
 ### Collection Pearltrees
 
 Sous le nom de la séance, collez l'adresse de la collection Pearltrees de la séquence (ouvrez la collection, puis copiez l'adresse de la page). Le lien est enregistré une seule fois pour toutes les activités de la séquence. En classe, un bouton **Pearltrees ↗** en haut à droite ouvre la collection dans un nouvel onglet ; pour une collection privée ou passée par l'ENT, connectez-vous d'abord à Pearltrees sur le poste.
