@@ -209,6 +209,22 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); flex
 .stage.is-full.has-content .digits { font-size: min(12vw, 17vh); }
 .content { display: flex; flex-direction: column; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(14px, 2.2vw, 28px); max-height: 64vh; overflow: auto; }
 .stage.is-full .content { max-height: none; flex: 1 1 auto; min-height: 0; }
+/* Mise en situation ajustée à l'écran */
+.content.fit { overflow: hidden; height: max(240px, calc(100vh - 425px)); max-height: none; }
+.stage.is-full .content.fit { height: auto; }
+.stage.situ .phase-name { font-size: clamp(1.3rem, 2.6vw, 2.2rem); }
+.stage.situ .digits { font-size: clamp(2.6rem, 7vw, 5.5rem); }
+.stage.is-full.situ .digits { font-size: min(6.5vw, 10vh); }
+.stage.is-full.situ { gap: 2vh; }
+.content.fit > .docx-view { flex: 1 1 auto; min-height: 0; }
+.situ-fit { height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(16px, 2.5vw, 40px); }
+.situ-fit.no-img { grid-template-columns: minmax(0, 1fr); }
+.sf-text { min-height: 0; overflow: hidden; line-height: 1.4; display: flex; flex-direction: column; justify-content: center; gap: 0.55em; }
+.sf-text p { margin: 0; }
+.sf-text .fw-ans { color: transparent; background: color-mix(in oklab, var(--muted) 16%, transparent); user-select: none; }
+.sf-pics { min-height: 0; display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); grid-template-rows: repeat(var(--r), minmax(0, 1fr)); gap: 12px; align-items: center; }
+.sf-pics img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: 8px; }
+.sf-pics img:last-child:nth-child(odd):not(:first-child) { grid-column: 1 / -1; }
 .content-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .content-bar .actions .btn { min-height: 36px; }
 .content-bar.end { justify-content: flex-end; }
@@ -491,7 +507,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
   // Version de l'application : à changer à chaque modification publiée.
-  const APP_VERSION = '2026-12-19 21:42';
+  const APP_VERSION = '2026-12-19 22:08';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction', fiche: 'Partie de fiche' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
@@ -1913,8 +1929,61 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     const cur = nav && nav.querySelector('[aria-pressed="true"]');
     if (cur) requestAnimationFrame(() => { nav.scrollLeft = cur.offsetLeft - nav.clientWidth / 2 + cur.offsetWidth / 2; });
   }
+  // Mise en situation (vue élèves) : le texte et l'image de la situation, sans le reste de la fiche,
+  // à une taille de texte qui tient dans l'écran : jamais de défilement.
+  const SITU_RE = /situation d[ée]clenchante|mise en situation/i;
+  function situView(secs) {
+    const text = h('div', { class: 'sf-text' }), pics = h('div', { class: 'sf-pics' });
+    secs.filter((s) => SITU_RE.test(s.label)).forEach((s) => {
+      s.el.querySelectorAll('p').forEach((p) => {
+        if (!p.textContent.trim()) return;
+        const c = p.cloneNode(true);
+        c.querySelectorAll('img, svg').forEach((x) => x.remove());
+        [c, ...c.querySelectorAll('[style]')].forEach((x) => { x.style.fontSize = ''; x.style.lineHeight = ''; x.style.marginLeft = ''; x.style.textIndent = ''; });
+        text.append(c);
+      });
+      s.el.querySelectorAll('img').forEach((i) => { const c = i.cloneNode(); c.removeAttribute('class'); c.removeAttribute('style'); c.loading = 'eager'; c.removeAttribute('width'); c.removeAttribute('height'); c.alt = c.alt || ''; pics.append(c); });
+    });
+    const n = pics.childElementCount;
+    const wrap = h('div', { class: 'situ-fit' + (n ? '' : ' no-img') }, text, n ? pics : null);
+    const cols = n >= 3 ? 2 : 1;
+    pics.style.setProperty('--c', String(cols)); pics.style.setProperty('--r', String(Math.ceil((n || 1) / cols)));
+    // Plus grande taille de texte qui tient ; un texte long prend plus de largeur à l'image.
+    const largest = () => {
+      let lo = 12, hi = 54;
+      while (hi - lo > 0.5) { const m = (lo + hi) / 2; text.style.fontSize = m + 'px'; if (text.scrollHeight <= text.clientHeight + 1 && text.scrollWidth <= text.clientWidth + 1) lo = m; else hi = m; }
+      return lo;
+    };
+    const fit = () => {
+      if (!text.isConnected || !text.clientHeight) return;
+      if (!n) { text.style.fontSize = largest() + 'px'; return; }
+      const tries = [1.15, 1.6, 2.4].map((r) => { wrap.style.gridTemplateColumns = `minmax(0, ${r}fr) minmax(0, 1fr)`; return { r, px: largest() }; });
+      const best = Math.max(...tries.map((t) => t.px)), pick = tries.find((t) => t.px >= best * 0.88);
+      // Texte très long : il prend toute la largeur, l'image s'efface, pour rester lisible du fond de la salle.
+      pics.hidden = false; wrap.classList.remove('no-img');
+      if (best < innerHeight / 40) {
+        pics.hidden = true; wrap.classList.add('no-img'); wrap.style.gridTemplateColumns = '';
+        const alone = largest();
+        if (alone > best * 1.08) { text.style.fontSize = alone + 'px'; return; }
+        pics.hidden = false; wrap.classList.remove('no-img');
+      }
+      wrap.style.gridTemplateColumns = `minmax(0, ${pick.r}fr) minmax(0, 1fr)`;
+      text.style.fontSize = largest() + 'px';
+    };
+    new ResizeObserver(fit).observe(wrap);
+    return wrap;
+  }
   function drawFiche() {
     const f = fiche, secs = viewSecs(f);
+    const box = $('#content');
+    if (f.mode === 'eleve' && f.parts && secs.some((s) => SITU_RE.test(s.label))) {
+      f.tools.hidden = true;
+      f.dv.replaceChildren(situView(secs));
+      if (box) box.classList.add('fit');
+      $('#stage').classList.add('situ');
+      return;
+    }
+    if (box) box.classList.remove('fit');
     secs.forEach((s) => {
       if (s.wired) return; s.wired = true;
       s.el.addEventListener('click', (e) => { const a = e.target.closest('.fw-ans'); if (a && fiche && fiche.mode !== 'eleve') ficheReveal(a); });
@@ -1930,7 +1999,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       secs.length > 1 ? secs.map((s) => h('section', { class: 'fw-part' }, h('h4', { class: 'fw-part-title', text: s.label }), content(s))) : content(secs[0]));
     ficheTools();
     f.dv.replaceChildren(f.tools, body);
-    const box = $('#content'); if (box) box.scrollTop = 0;
+    if (box) box.scrollTop = 0;
   }
   function ficheReveal(which) {
     const f = fiche; if (!f || f.key !== contentKey || f.mode === 'eleve') return;
@@ -1952,7 +2021,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   function planFromFiche(path, model) {
     const secs = model.sections;
     const is = (re) => secs.filter((s) => re.test(s.label));
-    const situ = is(/situation d[ée]clenchante|mise en situation/i);
+    const situ = is(SITU_RE);
     const boxes = is(/constats|probl[èe]me|mes id[ée]es|id[ée]es retenues/i);
     const acts = is(/^activit/i);
     const synth = is(/synth[èe]se|je retiens|bilan/i);
@@ -2110,6 +2179,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
               : h('button', { class: 'reveal', text: 'Afficher la réponse', onclick: () => reveal(k) }))))];
       }
     }
+    box.classList.remove('fit'); stage.classList.remove('situ');
     stage.classList.toggle('has-content', !!nodes);
     box.hidden = !nodes;
     box.replaceChildren(...(nodes || []));
