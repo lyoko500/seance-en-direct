@@ -174,9 +174,6 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); flex
 .seg { position: relative; border-radius: 4px; overflow: hidden; background: color-mix(in oklab, var(--c) 22%, transparent); min-width: 6px; }
 .seg i { position: absolute; inset: 0 auto 0 0; background: var(--c); }
 .seg.cur { outline: 2px solid var(--fg); outline-offset: 2px; }
-.stage-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 20px; flex-wrap: wrap; font-size: clamp(0.95rem, 1.6vw, 1.3rem); color: var(--muted); }
-.stage-top b { color: var(--fg); }
-.st-right { display: inline-flex; align-items: baseline; gap: 12px; }
 .pearl-row { margin-top: 12px; }
 .pearl-row .field input { width: 100%; }
 .now { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
@@ -189,28 +186,25 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); flex
 .stage.warn .digits { color: var(--warn); }
 .status { font-size: clamp(0.95rem, 1.8vw, 1.4rem); color: var(--muted); font-weight: 600; min-height: 1.5em; }
 .stage.over .status { color: var(--over); }
-.next { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: clamp(1rem, 2vw, 1.6rem); color: var(--muted); text-align: center; }
-.next b { color: var(--fg); }
 .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; flex: none; }
 .controls .btn { min-height: 48px; font-size: 1rem; }
 .controls .btn.big { min-width: 10rem; font-size: 1.1rem; }
 .stage:fullscreen .controls { opacity: 0.25; transition: opacity 0.2s; }
 .stage:fullscreen .controls:hover, .stage:fullscreen .controls:focus-within { opacity: 1; }
 .options { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; }
-.options .kbd { font-size: 0.85rem; color: var(--muted); }
-kbd { font-family: var(--f-num); font-size: 0.8rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface); }
 
 /* Scène avec contenu : le chrono se fait plus discret, les questions prennent la place */
 .stage.has-content .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name digits" "status digits"; align-items: center; text-align: left; gap: 0 24px; }
 .stage.has-content .phase-name { grid-area: name; justify-content: flex-start; font-size: clamp(1.4rem, 3.2vw, 2.8rem); }
 .stage.has-content .digits { grid-area: digits; font-size: clamp(3rem, 10vw, 8rem); }
 .stage.has-content .status { grid-area: status; }
-.stage.has-content .next { display: none; }
 .stage:fullscreen.has-content .digits { font-size: min(12vw, 17vh); }
 .content { display: flex; flex-direction: column; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(14px, 2.2vw, 28px); max-height: 64vh; overflow: auto; }
 .stage:fullscreen .content { max-height: none; flex: 1 1 auto; min-height: 0; }
 .content-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
 .content-bar .actions .btn { min-height: 36px; }
+.content-bar.end { justify-content: flex-end; }
+body.classe .sync, body.classe .appver { display: none; }
 .qs { margin: 0; padding-left: 1.7em; display: flex; flex-direction: column; gap: clamp(14px, 2vw, 26px); font-size: clamp(1.1rem, 2.1vw, 1.9rem); line-height: 1.35; }
 .qs li::marker { font-family: var(--f-num); font-weight: 700; color: var(--muted); }
 .qs .qtext { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -359,8 +353,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   .phase .row-actions { grid-area: act; justify-content: flex-end; }
   .phase-detail { margin-left: 0; }
   .controls .btn.big { min-width: 0; flex: 1 1 100%; }
-  .options .kbd { display: none; }
-  .stage.has-content .now { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "digits" "status"; }
+    .stage.has-content .now { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "digits" "status"; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -423,17 +416,12 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   <section id="view-classe" class="view" aria-labelledby="tab-classe" hidden>
     <div class="stage" id="stage">
       <div class="timeline" id="timeline" aria-hidden="true"></div>
-      <div class="stage-top">
-        <span id="st-seance"></span>
-        <span class="st-right"><a class="btn small" id="st-pearl" target="_blank" rel="noopener noreferrer" hidden>Pearltrees ↗</a><span id="st-end"></span></span>
-      </div>
       <div class="now">
         <div class="phase-name" id="st-phase"></div>
         <div class="digits" id="digits" role="timer" aria-live="off">00:00</div>
         <div class="status" id="st-status"></div>
       </div>
       <div class="content" id="content" hidden></div>
-      <div class="next" id="st-next"></div>
       <div class="controls">
         <button class="btn icon" id="c-prev" title="Phase précédente (←)" aria-label="Phase précédente">⏮</button>
         <button class="btn" id="c-minus" title="Retirer une minute (−)">− 1 min</button>
@@ -441,6 +429,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         <button class="btn" id="c-plus" title="Ajouter une minute (+)">+ 1 min</button>
         <button class="btn icon" id="c-next" title="Phase suivante (→)" aria-label="Phase suivante">⏭</button>
         <button class="btn" id="c-full" title="Plein écran (F)">Plein écran</button>
+        <a class="btn" id="st-pearl" target="_blank" rel="noopener noreferrer" hidden>Pearltrees ↗</a>
         <button class="btn ghost" id="c-end">Terminer</button>
       </div>
     </div>
@@ -449,7 +438,6 @@ tfoot td { font-weight: 700; border-bottom: 0; }
         <label class="check"><input type="checkbox" id="opt-sound"> Signal sonore (1 min avant, puis fin)</label>
         <label class="check"><input type="checkbox" id="opt-auto"> Enchaîner les phases automatiquement</label>
       </div>
-      <span class="kbd"><kbd>Espace</kbd> démarrer/pause · <kbd>←</kbd> <kbd>→</kbd> phases · <kbd>+</kbd> <kbd>−</kbd> minute · <kbd>R</kbd> réponse suivante · <kbd>F</kbd> plein écran</span>
     </div>
   </section>
 
@@ -493,7 +481,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     set(k, v) { try { localStorage.setItem('chrono:' + k, JSON.stringify(v)); } catch (e) { if (!store.warned) { store.warned = true; toast('Ce navigateur bloque l’enregistrement : vos modifications seront perdues en fermant la page'); } } }
   };
   // Version de l'application : à changer à chaque modification publiée.
-  const APP_VERSION = '2026-12-05 14:52';
+  const APP_VERSION = '2026-12-19 21:21';
   const COLORS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
   const KINDS = { simple: 'Phase simple', situation: 'Mise en situation', activite: 'Activité', correction: 'Correction', fiche: 'Partie de fiche' };
   const BOX_TITLES = ['Mes constats, mes observations', 'Mon problème à résoudre', 'Mes idées pour le résoudre'];
@@ -1038,7 +1026,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
   function go(v) { if (location.hash !== '#' + v) location.hash = v; else show(v); }
   function show(v) {
     if (!['preparer', 'classe', 'bilan'].includes(v)) v = run && run.startedAt && !run.finished ? 'classe' : 'preparer';
-    view = v;
+    view = v; document.body.classList.toggle('classe', v === 'classe');
     for (const s of ['preparer', 'classe', 'bilan']) { $('#view-' + s).hidden = s !== v; $('#tab-' + s).setAttribute('aria-selected', String(s === v)); }
     if (v === 'preparer') renderPrep();
     if (v === 'classe') { contentKey = ''; renderClasse(); }
@@ -1906,11 +1894,10 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       f.model.sections.map((x, i) => h('button', { type: 'button', 'aria-pressed': String(i === f.sec), onclick: () => { f.sec = f.model.sec = i; drawFiche(); } },
         x.label, x.groups ? h('span', { class: 'n', text: String(x.groups) }) : null))) : null;
     const step = f.mode === 'eleve' ? null : total ? h('div', { class: 'fw-step' },
-      h('span', { class: 'count', text: `${shown}/${total} réponse${total > 1 ? 's' : ''}` }),
       h('button', { class: 'btn small primary', text: 'Réponse suivante', 'aria-keyshortcuts': 'R', disabled: shown === total, onclick: () => ficheReveal('next') }),
       h('button', { class: 'btn small', text: 'Tout afficher', disabled: shown === total, onclick: () => ficheReveal('all') }),
       h('button', { class: 'btn small ghost', text: 'Tout masquer', disabled: shown === 0, onclick: () => ficheReveal('none') }))
-      : h('p', { class: 'hint', text: 'Rien à masquer ici : la correction s’affiche telle quelle.' });
+      : null;
     f.tools.replaceChildren(...[nav, step].filter(Boolean));
     f.tools.hidden = !f.tools.childNodes.length;
     const cur = nav && nav.querySelector('[aria-pressed="true"]');
@@ -2062,8 +2049,7 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     let nodes = null;
     if (!run.finished && p.kind === 'situation') {
       const imgBox = p.image ? h('div', { class: 'situ-img file-view' }, h('p', { class: 'notice', text: 'Chargement de l’image…' })) : null;
-      nodes = [h('div', { class: 'content-bar' }, h('h3', { text: 'Mise en situation' })),
-        h('div', { class: 'situ-grid' + (imgBox ? '' : ' no-img') },
+      nodes = [h('div', { class: 'situ-grid' + (imgBox ? '' : ' no-img') },
           p.text.trim() ? h('div', { class: 'situ-text', text: p.text }) : null, imgBox),
         h('div', { class: 'sub', text: 'Complétez les 3 encadrés au crayon à papier' }),
         h('div', { class: 'boxes' }, p.questions.map((q) => h('div', { class: 'box' }, h('b', { text: q.q }), h('div', { class: 'box-lines' }))))];
@@ -2071,36 +2057,34 @@ tfoot td { font-weight: 700; border-bottom: 0; }
     } else if (!run.finished && p.kind === 'fiche' && p.fiche) {
       const meta = h('span', { class: 'muted' });
       const dv = h('div', { class: 'docx-view' }, h('p', { class: 'notice', text: 'Chargement de la fiche…' }));
-      nodes = [h('div', { class: 'content-bar' }, h('h3', { text: p.name }), meta), dv];
+      nodes = [dv];
       setTimeout(() => showFiche(p.fiche, dv, meta, key, p.mode, p.parts));
     } else if (!run.finished && p.kind === 'activite' && p.fiche) {
       // Activité : les questions de la fiche corrigée, réponses cachées (comme la fiche élève)
       const meta = h('span', { class: 'muted' });
       const dv = h('div', { class: 'docx-view' }, h('p', { class: 'notice', text: 'Chargement des questions de la fiche…' }));
-      nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Activité · ${p.name}` }), meta), dv];
+      nodes = [dv];
       setTimeout(() => showFiche(p.fiche, dv, meta, key, 'eleve'));
     } else if (!run.finished && p.kind === 'activite' && p.questions && p.questions.length) {
-      nodes = [h('div', { class: 'content-bar' }, h('h3', { text: plural(p.questions.length, 'question') })),
-        h('ol', { class: 'qs' }, p.questions.map((q) => h('li', null, h('div', { class: 'qtext', text: q.q }))))];
+      nodes = [h('ol', { class: 'qs' }, p.questions.map((q) => h('li', null, h('div', { class: 'qtext', text: q.q }))))];
     } else if (!run.finished && p.kind === 'correction') {
       if (p.missing) nodes = [h('p', { class: 'notice', text: 'Cette correction n’est liée à aucune activité. Choisissez l’activité dans Préparer.' })];
       else if (p.corr === 'fichier') {
         const fv = h('div', { class: 'file-view' }, h('p', { class: 'notice', text: p.file ? 'Chargement de la correction…' : 'Aucun fichier de correction joint à cette activité.' }));
-        nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` }), p.file ? h('span', { class: 'muted', text: p.file.name }) : null), fv];
+        nodes = [fv];
         if (p.file) setTimeout(() => showFile(p.file, fv, key));
       } else if (p.corr === 'fiche') {
         const meta = h('span', { class: 'muted' });
         const dv = h('div', { class: 'docx-view' }, h('p', { class: 'notice', text: p.fiche ? 'Chargement de la dernière version de la fiche…' : 'Aucune fiche Word choisie pour cette activité.' }));
-        nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` }), meta), dv];
+        nodes = [dv];
         if (p.fiche) setTimeout(() => showFiche(p.fiche, dv, meta, key));
       } else if (p.corr === 'lien') {
-        nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName}` })),
-          p.link ? h('a', { class: 'btn primary open-link', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le corrigé dans OneDrive ↗')
+        nodes = [p.link ? h('a', { class: 'btn primary open-link', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, 'Ouvrir le corrigé dans OneDrive ↗')
                  : h('p', { class: 'notice', text: 'Aucun lien OneDrive enregistré pour cette activité.' }),
           p.questions.length ? h('ol', { class: 'qs' }, p.questions.map((q) => h('li', null, h('div', { class: 'qtext', text: q.q })))) : null];
       } else if (p.questions.length) {
         const shown = p.open.filter(Boolean).length, total = p.open.length;
-        nodes = [h('div', { class: 'content-bar' }, h('h3', { text: `Correction · ${p.actName} · ${shown}/${total} réponses` }),
+        nodes = [h('div', { class: 'content-bar end' },
             h('div', { class: 'actions' },
               h('button', { class: 'btn small primary', text: 'Réponse suivante', disabled: shown === total, onclick: () => reveal('next') }),
               h('button', { class: 'btn small', text: 'Tout afficher', disabled: shown === total, onclick: () => reveal('all') }),
@@ -2136,24 +2120,18 @@ tfoot td { font-weight: 700; border-bottom: 0; }
       const frac = j < run.i ? 1 : j > run.i ? 0 : Math.min(1, el / (q.target * 1000));
       return h('div', { class: 'seg' + (j === run.i && !done ? ' cur' : ''), style: `flex:${q.target} 1 0;--c:var(--${q.color})`, title: q.name }, h('i', { style: `width:${(done ? 1 : frac) * 100}%` }));
     }));
-    $('#st-seance').replaceChildren(h('b', { text: run.name }), `  ·  phase ${run.i + 1} sur ${n}`);
-    let after = 0; for (let j = run.i + 1; j < n; j++) after += run.phases[j].target;
-    const endAt = new Date(Date.now() + Math.max(0, rem) + after * 1000);
     const pl = $('#st-pearl'), pu = run.pearl || '';
     if (pl.getAttribute('href') !== pu) { if (pu) pl.setAttribute('href', pu); else pl.removeAttribute('href'); }
     pl.hidden = !pu;
-    $('#st-end').textContent = done ? (run.hours ? 'Heure terminée' : 'Séance terminée') : `Fin prévue à ${hhmm(endAt)}`;
     $('#st-phase').replaceChildren(h('i', { style: `--c:var(--${p.color})` }), p.name);
     $('#st-phase').style.setProperty('--c', `var(--${p.color})`);
     $('#digits').textContent = done ? '00:00' : rem >= 0 ? clock(Math.ceil(rem / 1000)) : '+' + clock(Math.floor(-rem / 1000));
-    const nx = run.phases[run.i + 1];
     const nextName = done && run.hours && run.next > 0 ? (seance.phases[run.next] || {}).name : '';
-    $('#st-status').textContent = done ? (nextName ? `Heure terminée · la prochaine fois, reprise à « ${nextName} »` : 'Séance terminée — voir le bilan')
-      : rem <= 0 ? `Temps dépassé · prévu ${human(p.target)}`
-      : !run.startedAt ? 'Prêt · appuyez sur Démarrer'
-      : !running ? 'En pause'
-      : rem <= 60000 && p.target > 90 ? 'Dernière minute' : (stage.classList.contains('has-content') && nx ? `Ensuite : ${nx.name}` : `sur ${human(p.target)}`);
-    $('#st-next').replaceChildren(...(nx ? ['Ensuite :', h('b', { text: nx.name }), `· ${human(nx.target)}`] : [done ? '' : 'Dernière phase de la séance']));
+    // Écran projeté : seulement ce qui sert aux élèves
+    $('#st-status').textContent = done ? (nextName ? `Fin de l’heure · reprise à « ${nextName} »` : 'Séance terminée')
+      : rem <= 0 && el > 0 ? 'Temps écoulé'
+      : run.startedAt && !running ? 'En pause'
+      : rem <= 60000 && p.target > 90 ? 'Dernière minute' : '';
     $('#c-toggle').textContent = done ? 'Terminée' : running ? 'Pause' : run.startedAt ? 'Reprendre' : 'Démarrer';
     $('#c-toggle').disabled = done;
     $('#c-prev').disabled = done || run.i === 0;
